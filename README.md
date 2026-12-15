@@ -1,19 +1,21 @@
 # solodev
 
-> **Plan > Vibes.** Five Claude Code skills for solo devs who refuse to vibe-code and refuse enterprise ceremony.
+> **Plan > Vibes.** Six Claude Code skills for solo devs who refuse to vibe-code and refuse enterprise ceremony.
 
 ```
 /dev-brainstorm   →   /dev-plan   →   /dev-coding   →   /dev-ship
    BRIEF.md            PLAN.md         executes          verifies + closes
                                           │
                                        /dev-fix  (a bug appears, any time)
+
+/dev-council  (a decision deserves a debate, any time)
 ```
 
 ---
 
 ## The fusion
 
-solodev is not a new framework. It's a **distillation** — four of the best dev-discipline projects for AI coding, compressed into five lean skills that fit one person shipping fast.
+solodev is not a new framework. It's a **distillation** — four of the best dev-discipline projects for AI coding, compressed into six lean skills that fit one person shipping fast.
 
 ```mermaid
 flowchart TB
@@ -32,6 +34,7 @@ flowchart TB
     SOLO(("<b>solodev</b>"))
 
     SOLO --> B["/dev-brainstorm"]
+    SOLO --> CO["/dev-council"]
     SOLO --> P["/dev-plan"]
     SOLO --> C["/dev-coding"]
     SOLO --> F["/dev-fix"]
@@ -39,6 +42,7 @@ flowchart TB
 
     style SOLO fill:#0ea5e9,stroke:#0369a1,stroke-width:3px,color:#fff
     style B fill:#f8fafc,stroke:#0ea5e9,stroke-width:1px,color:#0f172a
+    style CO fill:#f8fafc,stroke:#0ea5e9,stroke-width:1px,color:#0f172a
     style P fill:#f8fafc,stroke:#0ea5e9,stroke-width:1px,color:#0f172a
     style C fill:#f8fafc,stroke:#0ea5e9,stroke-width:1px,color:#0f172a
     style F fill:#f8fafc,stroke:#0ea5e9,stroke-width:1px,color:#0f172a
@@ -56,6 +60,7 @@ Most AI dev frameworks were written for **teams**: phases, sprints, epics, OKRs,
 | You want | solodev gives you | We dropped |
 |---|---|---|
 | Stress-test the idea | `/dev-brainstorm` — 1 question at a time, with recommendation | Persona workshops, opportunity sizing |
+| Decide with evidence | `/dev-council` — three opposing profiles, web research, one recommendation | Architecture review boards, weighted scoring matrices |
 | Plan that survives reset | `/dev-plan` — atomic tasks, verifiable acceptance, vertical slices | Phases, milestones |
 | Execute reliably | `/dev-coding` — one coordinator, subagents that implement, review and validate, a single PR | Orchestration servers, shared state machines, agent boards |
 | Kill bugs with method | `/dev-fix` — feedback loop first, falsifiable hypotheses, one probe each | Trial-and-error, "change it and see if it passes" |
@@ -93,13 +98,19 @@ Solo devs lose more time to **planning theater** than to bad code. Symptoms you'
 
 ---
 
-## The five skills
+## The six skills
 
 ### `/dev-brainstorm`
 
 Structured grilling **before** you plan. Mirrors back what it understood (so a spoken, stream-of-consciousness idea doesn't get grilled in the wrong direction), triages the idea as S/M/L so a 30-minute task doesn't pay BRIEF tax, then asks one question at a time, always with a recommendation inline. Explores the codebase silently to answer what code can answer. Adds a product lens (empty/error/loading/permission states) and closes with a top-3 risk radar. Builds a one-page `BRIEF.md` live as decisions crystallize.
 
 **Use when:** you have a raw idea and want to stress-test it before committing to a plan.
+
+### `/dev-council`
+
+Three subagents debate one decision. A domain specialist and a provocateur always sit; the third seat is a web researcher (stack, tools, architecture) or the customer's voice (product, UX, pricing). They give independent opinions with dated sources, then rebut each other. The main agent checks the facts that matter and closes with one recommendation, the real disagreement, and what would change its mind.
+
+**Use when:** you're choosing a stack, a tool or a direction, and being wrong is expensive.
 
 ### `/dev-plan`
 
@@ -136,7 +147,7 @@ cd solodev && ./install.sh             # global   → ~/.claude/skills/
 cd solodev && ./install.sh --project   # project  → ./.claude/skills/
 ```
 
-Open any Claude Code session and type `/` — the five skills appear in autocomplete.
+Open any Claude Code session and type `/` — the six skills appear in autocomplete.
 
 ## Workflow
 
