@@ -49,15 +49,15 @@ flowchart TB
 
 ## Built for one person, not twenty
 
-Most AI dev frameworks were written for **teams**: phases, sprints, epics, OKRs, sub-rituals, multi-agent orchestration, parallel execution waves, integration officers. You are not twenty people. You are one person shipping a feature this afternoon.
+Most AI dev frameworks were written for **teams**: phases, sprints, epics, OKRs, sub-rituals, agent boards, integration officers. You are not twenty people. You are one person shipping a feature this afternoon.
 
 **solodev removes the ceremony.** What's left is the smallest set of disciplines that consistently prevents AI from making you regret asking it to code:
 
 | You want | solodev gives you | We dropped |
 |---|---|---|
 | Stress-test the idea | `/dev-brainstorm` — 1 question at a time, with recommendation | Persona workshops, opportunity sizing |
-| Plan that survives reset | `/dev-plan` — atomic tasks, verifiable acceptance, vertical slices | Phases, milestones, wave scheduling, parallel agent pools |
-| Execute reliably | `/dev-coding` — TDD where it pays, delegates bugs and closeout | DAG orchestrators, multi-agent supervisors, agent boards |
+| Plan that survives reset | `/dev-plan` — atomic tasks, verifiable acceptance, vertical slices | Phases, milestones |
+| Execute reliably | `/dev-coding` — one coordinator, subagents that implement, review and validate, a single PR | Orchestration servers, shared state machines, agent boards |
 | Kill bugs with method | `/dev-fix` — feedback loop first, falsifiable hypotheses, one probe each | Trial-and-error, "change it and see if it passes" |
 | Ship what's verified | `/dev-ship` — Must-Haves, demo script, diff review, security pass | Release trains, change-advisory boards, sign-off matrices |
 
@@ -85,8 +85,7 @@ Solo devs lose more time to **planning theater** than to bad code. Symptoms you'
 ### What we cut
 
 - ❌ Phases, sprints, epics, OKRs (you have tasks and subtasks)
-- ❌ Wave-based parallel execution (you're one person — there is no "wave 2")
-- ❌ Multi-agent orchestration with shared state machines (overkill for solo)
+- ❌ Orchestration infrastructure (no server, queue or state machine — the `PLAN.md` and git are the state)
 - ❌ Goal trees with 30 must-have rows (3–5 verifiable truths is enough)
 - ❌ SUMMARY chaining between adjacent plans (false dependencies)
 - ❌ User-setup documents separated from the plan (just put it inline)
@@ -104,15 +103,15 @@ Structured grilling **before** you plan. Mirrors back what it understood (so a s
 
 ### `/dev-plan`
 
-Transforms the `BRIEF.md` (or a finished discussion) into an atomic `PLAN.md`. Vertical slice tasks. Each task has: `type`, `effort`, `slice`, `depends_on`, `read_first`, `files_modified`, `action`, `acceptance` (verifiable), `must_pass`, and `rollback` (for tasks that touch migrations, public contracts, or prod data). Plus a Must-Haves block (truths, artifacts, key links) and a 60-second demo script that get verified at the end, and `/clear` points marked between noisy tasks. Every material decision logs the choice plus the rejected alternative, and the plan ships as `draft` until an explicit `Approve` flips it to `ready`. **No code in the plan.**
+Transforms the `BRIEF.md` (or a finished discussion) into an atomic `PLAN.md`. Vertical slice tasks. Each task has: `type`, `effort`, `slice`, `depends_on`, `read_first`, `files_modified`, `action`, `acceptance` (verifiable), `must_pass`, and `rollback` (for tasks that touch migrations, public contracts, or prod data). Plus a Must-Haves block (truths, artifacts, key links) and a 60-second demo script that get verified at the end. Every material decision logs the choice plus the rejected alternative, and the plan ships as `draft` until an explicit `Approve` flips it to `ready`. **No code in the plan.**
 
-**Use when:** the BRIEF is closed and you want a reset-friendly execution document.
+**Use when:** the BRIEF is closed and you want an execution document that runs in one shot.
 
 ### `/dev-coding`
 
-Executes the `PLAN.md` task-by-task. Opens each session with a progress line (`4/9 tasks ✅`). Reads `read_first` before touching anything. Runs `must_pass` and verifies every acceptance criterion. Supports TDD (vertical tracer bullets, never horizontal slicing), HITL checkpoints (`checkpoint:decision`, `checkpoint:human-verify`), a scope guard when a task balloons past its declared files, a drift protocol when reality contradicts the plan, and atomic commits per task. Delegates bugs to `/dev-fix` and closeout to `/dev-ship`.
+Takes the `PLAN.md` and runs it to the end by orchestrating subagents. The main agent only coordinates: it derives waves from `depends_on` and `files_modified`, dispatches implementers (in parallel only when their files don't overlap, each in its own worktree), integrates everything into one feature branch, and re-runs `must_pass` there — a subagent saying "it passed" is not proof. No task is checked off without a code review by a fresh-context reviewer. The finished feature then goes through Must-Haves, a real smoke test, a use-case simulator, and a UX validator when there is an interface. Failures loop back with a cap, blocked tasks are reported instead of hidden, and it all lands as a **single PR**. Dispatch briefs live in `BRIEFS.md`.
 
-**Use when:** you have a `PLAN.md` and want to execute it without losing discipline.
+**Use when:** you have a plan in Markdown and want it executed, validated and ready to ship.
 
 ### `/dev-fix`
 
@@ -154,8 +153,8 @@ Open any Claude Code session and type `/` — the five skills appear in autocomp
    PLAN.md is auto-sufficient.
 
 4. > /dev-coding
-   Picks next pending task, reads read_first, applies action,
-   verifies acceptance, marks [x], commits, moves on.
+   Coordinates subagents in waves: implement → integrate → review → [x].
+   Then smoke test, use-case simulation and UX validation. One PR.
    → /dev-fix any time a bug appears.
 
 5. > /dev-ship
@@ -200,7 +199,7 @@ solodev cherry-picks what compounds across four leading dev-discipline projects 
 
 ## What this is NOT
 
-- **Not a framework.** No CLI, no daemon, no state machine, no version pinning. Five markdown files Claude reads.
+- **Not a framework.** No CLI, no daemon, no state machine, no version pinning. Just markdown files Claude reads.
 - **Not a methodology.** Skip `/dev-brainstorm` if the brief is already clear in your head. Skip Must-Haves on a 30-line script. Use it where it pays.
 - **Not for teams.** Ten PMs + thirty engineers? Use full GSD or OpenSpec. solodev is the lean version for one person.
 - **Not anti-AI.** It's pro-AI — by removing the "vibe" failure mode that makes AI coding unreliable for solo devs.
