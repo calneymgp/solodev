@@ -77,6 +77,12 @@ brief: ./BRIEF.md         # se aplicável
 
 > Se o projeto tem glossário canônico (CONTEXT.md, schema_catalog.yaml), cite e não duplique.
 
+## PR
+
+> Regra do dono: até 10 tasks = 1 PR; mais de 10 = no máximo 2 PRs. Tudo validado e em produção de uma vez (1 ship por PR, smokes no fim).
+
+- **PR único** (ou PR-1 / PR-2 por área): <tasks que entram em cada um>
+
 ## Affected Areas
 
 - `<path/file>` — <o que muda aqui>
@@ -87,11 +93,11 @@ brief: ./BRIEF.md         # se aplicável
 
 ## Tasks
 
-> `type: debug` → itens viram hipóteses falsificáveis (hipótese / observação / evidência que confirma ou refuta). `type: migration` → tasks viram fases com gates + rollback obrigatório. Ver SKILL.md § Variantes.
+> `type: debug` → itens viram hipóteses falsificáveis (hipótese / observação / evidência que confirma ou refuta). `type: migration` → tasks viram fases com condições automáticas + rollback obrigatório (nunca pergunta humana). Ver SKILL.md § Variantes.
 
 ### task-01: <verb + object — ação clara>
 
-- **type:** `auto` | `tdd` | `checkpoint:decision` | `checkpoint:human-verify`
+- **type:** `auto` | `tdd`  <!-- sem checkpoint: one-shot do começo ao fim -->
 - **effort:** `S` | `M` | `L`  <!-- L provavelmente deveria ser dividida -->
 - **slice:** vertical (toca: <camadas: schema, API, UI, ...>)
 - **depends_on:** [] | [`task-XX`]
@@ -112,8 +118,6 @@ brief: ./BRIEF.md         # se aplicável
   - [ ] `<algo medível>` igual a `<valor exato>`
 - **must_pass:** `<comando(s) que devem rodar verde no fim>`
 
-> 🔄 bom ponto de /clear — o plano carrega o resto
-
 ### task-02: <verb + object>
 
 - **type:** `tdd`
@@ -131,26 +135,6 @@ brief: ./BRIEF.md         # se aplicável
   - [ ] <critério>
   - [ ] <critério>
 - **must_pass:** `<comando>`
-
-<!-- exemplo de checkpoint -->
-
-### task-NN: <decisão durante execução>
-
-- **type:** `checkpoint:decision`
-- **decision:** <o que decidir>
-- **options:**
-  - **A:** <opção> — pros: <>, cons: <>
-  - **B:** <opção> — pros: <>, cons: <>
-- **resume_signal:** usuário responde "A" ou "B"
-
-<!-- exemplo de visual verify -->
-
-### task-NN: visual smoke
-
-- **type:** `checkpoint:human-verify`
-- **what_built:** <o que ficará rodando — ex.: dev server em http://localhost:3000/x>
-- **how_to_verify:** <passos curtos de teste manual — só visual/funcional, não CLI>
-- **resume_signal:** usuário responde "approved" ou descreve o problema
 
 ---
 
@@ -180,15 +164,15 @@ Rodadas no fim por `/dev-coding`. Se qualquer uma falhar, geramos fix-tasks.
 
 ---
 
-## Reset Protocol
+## Execution (ONE SHOT)
 
-Para retomar do zero em uma nova sessão:
+Este plano executa do começo ao fim sem paradas:
 
-1. **Read** este arquivo (`.plans/<feature>/PLAN.md`) integralmente
-2. **Read** `CLAUDE.md` do projeto + sub-CLAUDEs relevantes citados em `## Affected Areas`
-3. **Read** os `read_first` da próxima task com status `[ ]`
-4. Executar via `/dev-coding` a partir da primeira task pendente
-5. Marcar `[x]` em `acceptance` à medida que progride; atualizar `## Status Log` no fim
+1. **Read** este arquivo integralmente + `CLAUDE.md` do projeto
+2. Executar as tasks em ordem via `/dev-coding`, sem pedir confirmação, escolha ou verificação humana no meio
+3. Decisões já estão fechadas em `## Decisions` — não reabrir durante a execução
+4. Marcar `[x]` em `acceptance` à medida que progride; atualizar `## Status Log` no fim
+5. Must-Haves validados no fim da mesma tacada — falha gera fix-task executada em seguida, sem novo gate
 
 ---
 
@@ -210,5 +194,5 @@ Atualizado por `/dev-coding` durante execução. Não preencher antes.
 - **`read_first` é proteção.** Executor não modifica arquivo sem entender o estado atual.
 - **must_pass dá rede de segurança.** Comando que rodaria em CI — se quebra, a task falhou.
 - **Vertical slice preferido.** task-01 = (schema + API + UI + test) de uma fatia da feature, NÃO task-01 = todos os schemas.
-- **`draft` até o Approve.** Salve com `status: draft`; só vire `ready` após aprovação explícita.
+- **`draft` até o Approve.** Salve com `status: draft`; só vire `ready` após aprovação explícita — o Approve é o único gate; depois dele, one-shot até o fim.
 - **Decisão boa cabe em 1 linha:** escolha + porquê + alternativa descartada. Se precisa de parágrafo, provavelmente são duas decisões.

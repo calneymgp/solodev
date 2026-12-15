@@ -1,11 +1,13 @@
 ---
 name: dev-plan
-description: Transforma um BRIEF (ou ideia já discutida) em PLAN.md atômico — tasks com critério verificável, vertical slices, must-haves observáveis, esforço estimado e pontos de reset de contexto. Sem código no plano. Auto-suficiente para reset — uma nova sessão consegue retomar lendo só o PLAN.md. Use quando o usuário disser "/dev-plan", "monta o plano", "transforma em plano", "vamos planejar", "quero plano atômico", "preciso resetar contexto e ter o plano pronto", ou pedir para estruturar tasks/subtasks após brainstorming.
+description: Transforma um BRIEF (ou ideia já discutida) em PLAN.md atômico e ONE SHOT — tasks com critério verificável, vertical slices, must-haves observáveis e esforço estimado, executado do começo ao fim em uma tacada só, sem checkpoints, sem gates e sem paradas no meio. Sem código no plano. Use quando o usuário disser "/dev-plan", "monta o plano", "transforma em plano", "vamos planejar", "quero plano atômico", "one shot", ou pedir para estruturar tasks/subtasks após brainstorming.
 ---
 
-# /dev-plan — Plano atômico, reset-friendly, sem código
+# /dev-plan — Plano atômico, ONE SHOT, sem código
 
-Esta skill produz `.plans/<feature>/PLAN.md` — um documento auto-suficiente. Uma sessão nova de Claude Code, lendo só esse arquivo + o CLAUDE.md do projeto, deve conseguir executar a feature inteira via `/dev-coding`.
+> **ONE SHOT explícito:** este plano é massivo e contínuo — após o Approve único na entrada, a execução via `/dev-coding` roda do começo ao fim **sem checkpoints, sem gates, sem perguntas no meio e sem pontos de reset**. Todas as decisões já vêm fechadas em `## Decisions`. O único stop permitido no ciclo inteiro é o Approve antes de começar.
+
+Esta skill produz `.plans/<feature>/PLAN.md` — um documento auto-suficiente. Uma sessão de Claude Code, lendo só esse arquivo + o CLAUDE.md do projeto, executa a feature inteira via `/dev-coding` em uma tacada só.
 
 ## Princípios não-negociáveis
 
@@ -15,13 +17,15 @@ Esta skill produz `.plans/<feature>/PLAN.md` — um documento auto-suficiente. U
 
 3. **Vertical slices preferidos.** Cada task corta TODAS as camadas (schema → API → UI → test) em uma fatia fina, NÃO uma camada inteira por vez. Antipadrão: task-01 = todos os models, task-02 = todas as APIs, task-03 = toda UI.
 
-4. **Reset protocol embutido.** O plano contém a seção `## Reset Protocol` no fim — instruções para sessão nova retomar do zero.
+4. **Zero checkpoints, zero resets.** O plano NÃO contém `checkpoint:decision`, `checkpoint:human-verify`, pontos de `/clear` nem seção `## Reset Protocol`. Nada pausa a execução no meio: o plano entra pronto e sai executado. Se algo era incerto, vira `## Decision` fechada antes do Approve — nunca pergunta durante a execução.
 
 5. **Karpathy mínimo necessário.** Não invente fases, milestones, OKRs, riscos especulativos. Se a feature cabe em 5 tasks, são 5 tasks — não invente sub-sprints.
 
 6. **Decisão sem evidência é chute.** Toda decisão material registra escolha + alternativa descartada + motivo em 1 linha. Por quê: o executor (você pós-`/clear`, ou outra sessão) não deve reinventar tradeoffs já feitos — nem descobrir tarde que havia uma opção melhor.
 
-7. **Nada executa sem Approve.** O plano é apresentado uma vez, o usuário responde `Approve` / `Changes` / `Cancel`, e só então alguém executa. Por quê: corrigir granularidade no plano custa 1 turn; corrigir no meio do `/dev-coding` custa a sessão.
+7. **Um gate na entrada, zero gates dentro.** O plano é apresentado uma vez, o usuário responde `Approve` / `Changes` / `Cancel` — este é o ÚNICO stop do ciclo. Após o Approve, a execução é ONE SHOT até os Must-Haves, sem pausa para confirmação, escolha ou verificação humana. Por quê: corrigir granularidade no plano custa 1 turn; parar no meio do `/dev-coding` quebra o one-shot.
+
+8. **Regra de PRs do dono (11/11/2026, inegociável).** Até 10 tasks = **1 PR só**. Mais de 10 tasks = **no máximo 2 PRs**. Nunca 1 PR por task nem por "entrega" pequena. Tudo é desenvolvido (em paralelo, se quiser), integrado num branch, validado de uma vez (testes de contrato, tsc, build, revisão do advisor) e vai para produção de uma vez: 1 ship, 1 deploy, smokes no fim. Revisor/advisor que sugerir quebrar em mais PRs está fora da regra: registre o risco no plano e mantenha 1–2 PRs. Por quê: plano de 20 tasks em 15 PRs (10–11/11/2026) gastou ~5 h só em fila de ship (16–20 min de gates cada, em série, dividida com outras sessões) e virou a maior dor do ciclo.
 
 ## Processo
 
@@ -61,29 +65,30 @@ Heurísticas de granularidade:
 - **2-5 subtasks por task.** Se passou disso, divida.
 - **1 task = 1 vertical slice demoável.** Após completar, algo observável melhorou (mesmo que feature flag).
 - **Tasks independentes em paralelo** se não compartilham arquivos.
+- **PRs: ≤ 10 tasks = 1 PR; > 10 = no máximo 2** (princípio 8). O plano tem uma seção `## PR` dizendo qual task vai em qual PR; com 2 PRs, divida por área (ex.: back de dados × experiência do agente), nunca por ordem de chegada.
 - **Tasks com dependência genuína** marcam `depends_on`.
 
-Tipos de task:
-- `auto` — Claude consegue executar fim-a-fim sozinho
+Tipos de task (só estes dois — checkpoint NÃO existe nesta skill):
+- `auto` — Claude executa fim-a-fim sozinho, sem parar
 - `tdd` — vale red-green-refactor (heurística: dá pra escrever `expect(fn(in)).toBe(out)` antes de `fn`?)
-- `checkpoint:decision` — pausa para o user escolher entre opções
-- `checkpoint:human-verify` — pausa para o user testar visualmente / em produção
+
+> Verificação humana/teste visual não é task separada: vira `acceptance` automatizável (comando, grep, teste, screenshot diff) dentro da própria task. Decisão entre opções não pausa: fecha em `## Decisions` antes do Approve.
 
 Campos novos por task:
 - **effort:** `S` (minutos) | `M` (até ~1h) | `L` (1 sessão). Se alguma task é L, provavelmente deve ser dividida.
 - **rollback:** OBRIGATÓRIO para task que toca migration, contrato público, dado de produção ou config de deploy. 1 linha: como desfazer. Tasks sem risco: omitir o campo.
 
-### 5. Pontos de reset de contexto
+### 5. Execução ONE SHOT (sem reset, sem pausa)
 
-Contexto é recurso finito. Marque no plano onde vale resetar:
+O plano é massivo e contínuo por desenho — NÃO marque pontos de `/clear`, NÃO insira linhas `🔄`, NÃO fracione em sessões:
 
-- Após tasks que geram muito ruído de exploração (discovery, leitura de schema grande), insira a linha `> 🔄 bom ponto de /clear — o plano carrega o resto` entre tasks.
-- Heurística: feature com 6+ tasks → pelo menos 1 ponto de reset no meio.
-- O PLAN.md é a memória externa; a sessão é descartável. É isso que torna o reset barato.
+- Todas as tasks correm em sequência na mesma execução, da task-01 até os Must-Haves.
+- Se uma task gera muito ruído de exploração, a task seguinte carrega o contexto via `read_first` + `## Status Log` — nunca via reset.
+- O PLAN.md é a memória externa; a execução é descartável só no sentido de re-rodável, não de interrompível.
 
 ### 6. Defina Must-Haves (goal-backward)
 
-Após listar tasks, escreva o que precisa ser VERDADE quando tudo acabar. 3 categorias enxutas:
+Após listar tasks, escreva o que precisa ser VERDADE quando tudo acabar. 3 categorias enxutas (verificadas no fim da mesma tacada — se alguma falhar, o executor gera fix-tasks e continua, sem pedir permissão):
 - **Truths:** behaviors observáveis (ex.: *"user consegue criar X via UI"*)
 - **Artifacts:** arquivos que devem existir com substância real (ex.: `src/foo/bar.ts` > 30 linhas, exporta `[X, Y]`)
 - **Key Links:** conexões críticas via regex (ex.: `src/api/route.ts` faz `fetch('/api/x')` — regex `fetch\(['"]/api/x`)
@@ -117,15 +122,15 @@ Apresente ao usuário em 1 mensagem:
 
 E finalize pedindo explicitamente: **`Approve` / `Request changes` / `Cancel`**.
 
-Depois pare. Não execute nenhuma task, não edite código, não rode comandos de implementação até o Approve explícito. Em `Request changes`, revise, re-audite e apresente de novo. Em `Cancel`, pare. No Approve, vire o frontmatter para `status: ready`.
+Depois pare. Não execute nenhuma task, não edite código, não rode comandos de implementação até o Approve explícito. Em `Request changes`, revise, re-audite e apresente de novo. Em `Cancel`, pare. No Approve, vire o frontmatter para `status: ready` e a execução segue ONE SHOT até o fim — este foi o único gate.
 
 ## Variantes (quando não é feature)
 
 O template default é implementação. Para os dois casos abaixo, adapte as seções — sem criar cerimônia nova:
 
-**Debug** (`type: debug` no frontmatter): troque `## Tasks` por hipóteses falsificáveis — cada item tem hipótese / observação necessária / evidência que confirma ou refuta. Must-Haves viram "reprodução + evidência de causa". O resto (Discovery, Risks, Reset Protocol) continua igual.
+**Debug** (`type: debug` no frontmatter): troque `## Tasks` por hipóteses falsificáveis — cada item tem hipótese / observação necessária / evidência que confirma ou refuta. Must-Haves viram "reprodução + evidência de causa". O resto (Discovery, Risks) continua igual. Sem checkpoints aqui também: hipótese inconclusiva vira próxima hipótese, não pergunta ao user.
 
-**Migração/rollout** (`type: migration` no frontmatter): tasks viram fases com gates (fase N só começa se `<condição>`); `## Risks` ganha monitoramento + impacto visível ao usuário; cada fase tem `rollback` obrigatório.
+**Migração/rollout** (`type: migration` no frontmatter): tasks viram fases encadeadas (fase N só começa se `<condição>` verificável por comando — gate automático, nunca pergunta humana); `## Risks` ganha monitoramento + impacto visível ao usuário; cada fase tem `rollback` obrigatório (executado pelo executor se a condição falhar, sem parar para pedir).
 
 Se não é nenhum dos três (feature, debug, migração), o default de feature provavelmente serve — não invente um quarto template sem motivo real.
 
@@ -164,6 +169,8 @@ Mau critério de aceite:
 - ❌ **Documentar coisa que CLAUDE.md já documenta** (DRY com o repo)
 - ❌ **Must-Haves de mais** (3-5 truths, não 20 — caso contrário não testamos no fim)
 - ❌ **Task com migration sem `rollback`** (o campo existe para te salvar às 23h de uma sexta)
+- ❌ **Checkpoint no meio do plano** (`checkpoint:decision`, `checkpoint:human-verify`, gate de fase com pergunta, "aguardar aprovação do user" — tudo isso quebra o ONE SHOT; decisão vira `## Decisions` antes do Approve, verificação vira `acceptance` automatizável)
+- ❌ **Ponto de reset/`/clear` no meio do plano** (linha `🔄`, seção `Reset Protocol` — execução é contínua; contexto passa via `read_first` + `Status Log`)
 - ❌ **Decisão sem alternativa descartada** ("usamos X" sem dizer por que não Y — o tradeoff volta pra te morder no meio da execução)
 - ❌ **Discovery por resumo de busca** (listar fonte que você não abriu — recomendação vira chute com link bonito)
 - ❌ **Executar antes do Approve** (começar a task-01 "enquanto isso" — o gate existe porque replan é mais barato que rework)
@@ -181,4 +188,4 @@ Se NÃO está em plan mode: escreva o arquivo (`status: draft`), re-audite, apre
 
 Após Approve (com `status: ready` já virado):
 
-> *"PLAN.md aprovado e salvo em `.plans/<feature>/PLAN.md`. Pronto pra `/dev-coding` executar task-01? Você pode resetar contexto agora — o plano é auto-suficiente."*
+> *"PLAN.md aprovado e salvo em `.plans/<feature>/PLAN.md`. `/dev-coding` vai executar do começo ao fim em ONE SHOT, sem paradas."*
