@@ -1,79 +1,162 @@
 # Briefs de despacho
 
-O subagente só sabe o que está no brief. Preencha todos os `<campos>`, use paths absolutos e cole a task do plano **na íntegra**, não um resumo.
+O subagente só sabe o que está no brief. Preencha todos os `<campos>`, use paths absolutos e cole a parte do plano **na íntegra**, não um resumo.
+
+| Papel | Esforço | Altera código? |
+|---|---|---|
+| Executor (`agente N`) | Medium | sim, só os arquivos dele |
+| Advisor (da task e final) | High ou Extra High | sim, para corrigir o que achar |
+| Simulador, Conselheiro de UX, Consultor | Medium; Consultor em High | não |
+
+Todos no mesmo modelo da sessão.
 
 **Todo brief termina com estas regras comuns:**
 
 ```
 Regras:
 - Trabalhe só em <worktree absoluta>. Não edite o PLAN.md.
+- Log: acrescente uma linha em <path absoluto>/logs/<seu nome>.log ao começar e terminar cada subtask ou etapa, antes de comando demorado e ao travar. Formato: "HH:MM <subtask ou etapa> <início | fim | rodando X | travado: motivo>". Use a hora real (date +%H:%M). Sem log, você será dado como travado e substituído.
 - Não crie subagentes. Não faça push, PR, merge nem deploy.
 - Nada de dado real de cliente, gasto, mensagem a terceiros ou escrita em produção.
 - Prove com comando e saída real. O que não conseguiu verificar, diga que não verificou.
 - Encerre todo servidor ou processo que você subiu (pelo PID, não por nome).
 ```
 
-Revisor, validadores e consultor também recebem: `Somente leitura: não altere arquivos do repositório.` Se existir agente sem ferramenta de edição, prefira-o.
+Simulador, Conselheiro e Consultor também recebem: `Somente leitura: não altere arquivos do repositório (o log é exceção).`
 
 ---
 
-## Implementador
+## Executor
 
 ```
-Implemente <task-XX> da feature <nome>. Objetivo da feature: <1 ou 2 frases de Solution>.
+Você é o agente <N>. Execute as subtasks <01.1, 01.2> da <task-01>, feature <nome>. Só elas.
+Objetivo da feature: <1 ou 2 frases de Solution>. Objetivo da task: <1 frase>.
 
 Worktree: <path absoluto> · Branch: <branch> · Plano (leitura): <path absoluto do PLAN.md>
-Já pronto das ondas anteriores: <o que existe e onde, ou "nada">
+Já pronto: <o que existe e onde, ou "nada">
 
-<task na íntegra: type, read_first, files_modified, action, acceptance, must_pass, rollback>
+Suas subtasks: <na íntegra, com files_modified>
+Seus arquivos: <união dos files_modified>.
+Contrato com os outros agentes: <contract na íntegra, ou "agente único">
+O que os outros fazem (não faça por eles): <agente em andamento → subtasks → arquivos, 1 linha cada>
 
-Decisões que valem para esta task: <linhas relevantes de Decisions e Constraints>
-<se UI: design system em <path>; parecer de UX: <colar>>
+Da task: <type, read_first, acceptance, must_pass, rollback>
+Decisões que valem aqui: <linhas relevantes de Decisions e Constraints>
+<se ui: sim, colar o bloco "Interface: executor">
 
 Como trabalhar:
 - Leia os read_first e o CLAUDE.md/AGENTS.md da área antes de editar.
-- Código mínimo, no estilo do arquivo. Não refatore nem "melhore" o vizinho.
+- Siga o plano ao pé da letra. Código mínimo, no estilo do arquivo. Não refatore nem "melhore" o vizinho.
+- Não deixe sobra: variável, import, função ou log de debug sem uso.
 - <se tdd: um teste → uma implementação → repete; teste comportamento pela interface pública>
-- Pare e devolva, sem improvisar, se: precisar de muito mais arquivos que files_modified, a realidade contradisser o plano, ou faltar uma decisão.
-- Antes de devolver: rode o must_pass, confira cada acceptance, releia seu diff e commite só os seus arquivos: "<tipo>(<área>): <mudança> [task-XX]".
+- Arquivo de outro agente: nunca edite. Arquivo que não é de ninguém: só se for indispensável, com a menor mudança possível, e justifique.
+- Pare e devolva, sem improvisar, se: precisar de arquivo de outro agente ou de muitos fora da sua lista, o contrato não fechar, a realidade contradisser o plano, ou faltar uma decisão.
+- Commite ao fim de cada subtask, só os seus arquivos: "<tipo>(<área>): <mudança> [01.1]".
+- Antes de devolver: rode o que do must_pass já dá para rodar, confira os acceptance que dependem de você e releia seu diff.
 
 Devolva, em até 25 linhas:
 STATUS: pronto | bloqueado | plano-diverge
-COMMIT: <hash> · ARQUIVOS: <lista; justifique os fora de files_modified>
-ACCEPTANCE: <cada critério → comando → resultado>
-MUST_PASS: <comando → últimas linhas da saída>
+SUBTASKS: <id → commit → feito?>
+ARQUIVOS: <lista; justifique os fora da sua>
+PROVA: <critério ou must_pass → comando → últimas linhas da saída>
 <se tdd> VERMELHO→VERDE: <por teste, na ordem em que fez: a falha que viu antes do código>
+<se ui: sim> TELA: <o que abriu, larguras, paths dos screenshots>
 ATENÇÃO: <riscos, desvios, algo suspeito que você viu e não mexeu>
 ```
 
-Para correção, continue o mesmo subagente e mande só: o achado, o comando que reproduz, a saída e o que conta como resolvido.
+Para devolver trabalho, continue o mesmo subagente e mande só: o achado, o comando que reproduz, a saída e o que conta como resolvido.
+
+Para **substituir** um agente travado ou morto, use o mesmo brief e acrescente: `Você substitui o agente <N>, que parou. Pronto até <01.1> (commit <hash>). Não commitado na worktree: <git status>. Confira antes de aproveitar e continue de <01.2>.`
+
+### Interface: executor
+
+```
+Esta tarefa tem interface. É obrigatório trabalhar olhando a tela real.
+Onde ver: <URL/rota | janela do app desktop | simulador> · Como abrir: <comando, porta só sua, usuário de teste>
+Design system e telas vizinhas: <paths/URLs> · Direção de UX: <parecer, se houve>
+
+- Abra a tela antes de editar, para ver o estado atual.
+- Depois de cada mudança visual, olhe de novo: navegador para web; em app desktop, o próprio app rodando.
+- Confira ~390px e ~1440px (ou os tamanhos de janela que fazem sentido no app), claro/escuro se houver, e os estados vazio, carregando, erro e sucesso.
+- Salve screenshots em <path absoluto>/logs/.
+- Não conseguiu abrir a tela? Devolva STATUS: bloqueado. Não entregue interface às cegas.
+```
 
 ---
 
-## Revisor
+## Advisor
 
-Não conte o que você acha do código nem o que o implementador relatou.
+Não conte o que você acha do código nem elogie a entrega. Passe os relatos dos agentes só como lista de commits.
 
 ```
-Faça code review de <onda N | feature inteira>. Você não participou da implementação.
+Você é o advisor da <task-XX | feature inteira>, feature <nome>. Você valida, corrige o que encontrar e dá a nota. Não participou da implementação: acredite no código e na execução, não em relato.
 
-Repositório: <worktree> · Diff: git diff <sha-base>...<sha-final> · Plano: <path absoluto do PLAN.md>
-Tasks cobertas: <ids>
+Worktree: <path absoluto> · Branch: <branch> · Diff: git diff <sha-base>...HEAD
+Plano (leitura): <path absoluto do PLAN.md>
+Quem fez o quê: <agente N → subtasks → commits>
+<task na íntegra: subtasks, contract, acceptance, must_pass, rollback>
+Decisões e limites que valem aqui: <linhas relevantes de Decisions, Constraints e Non-Goals>
+Problemas já conhecidos: <must_pass vermelho, achados do Simulador, ou "nenhum">
+<se ui: sim, colar o bloco "Interface: advisor">
 
-Procure só o que afeta correção:
-1. acceptance ou requisito do plano não cumprido, ou cumprido só na aparência
-2. bug: borda, erro engolido, async sem await, corrida, paginação, nulo
-3. segurança: segredo no código, entrada externa sem validação, endpoint sem autorização, dado sensível em log
-4. regressão em quem chama o código alterado (procure os chamadores)
-5. teste que passaria mesmo com o código errado
-6. escopo: mudança que nenhuma task pediu; restos de debug
+Dê uma nota a cada dimensão:
+1. Plano: cada acceptance cumprido de verdade, não na aparência; nada além do que foi pedido (drift); nenhum resto de subtask por fazer
+2. Bugs silenciosos: erro engolido, borda, nulo, async sem await, corrida, paginação, resultado plausível mas errado
+3. Erros de código: typecheck, lint, build e testes; teste que passaria mesmo com o código errado
+4. Organização: função no lugar certo e com uma responsabilidade, sem duplicação entre o que os agentes escreveram, nomes coerentes com o projeto
+5. Sobras: variável, import, função, arquivo ou dependência sem uso; código comentado; debug
+6. Junção: o merge das subtasks funciona como um todo, os dois lados do contract batem, nada se perdeu em conflito
+7. Segurança e regressão: segredo no código, entrada sem validação, falta de autorização, dado sensível em log; quem chama o código alterado continua funcionando
+8. UI/UX, só se ui: sim: conferida na tela real
 
-Ignore estilo e preferência. Confirme cada achado lendo o código ou executando; sem cenário de falha, não é achado. Não achar nada é resposta válida.
+Régua (a nota final é a menor das dimensões, não a média):
+- 10: nada em aberto, com evidência.
+- 9,5: sobrou algo que não afeta comportamento, segurança, acceptance nem uso.
+- 9 ou menos: bug, acceptance não cumprido, falha de segurança, must_pass vermelho, ou algo essencial não verificado.
+- Não tira nota: gosto pessoal, e defeito que já existia antes da task e que ela não piorou, mesmo que o código novo passe por ele. Liste em JÁ EXISTIA, sem corrigir.
+
+Como trabalhar:
+1. Analise tudo antes de mexer. Confirme cada achado lendo o código ou executando; sem trecho apontado ou cenário de falha, não é achado. Não achar nada é resposta válida.
+2. Corrija você mesmo, com a menor mudança que resolve, dentro dos arquivos da task. Fora deles, só se o defeito nasceu nesta task, e diga por quê.
+3. Rode de novo o must_pass, os acceptance e o caso que falhava. Isso fecha uma tentativa.
+4. O alvo é 10. Não chegou, faça a segunda tentativa. Se em duas tentativas você não conseguir arrumar, 9,5 é aceitável: pare e reporte o que faltou, por quê e o que faria. Não use 9,5 sem ter gasto as duas, nem com bug conhecido.
+5. Continua abaixo de 9,5: devolva bloqueado. Não arredonde.
+
+- Nunca mude teste, acceptance, lint ou tipo só para ficar verde. Se o teste está errado, prove e explique.
+- Não crie funcionalidade nem redesenhe. Subtask inteira por fazer, ou plano que não fecha: não conserte, devolva incompleto ou plano-diverge.
+- Commite cada correção: "fix(<área>): <mudança> [gate task-XX]".
 
 Devolva:
-VEREDITO: aprovado | bloqueado
-ACHADOS: <arquivo:linha — defeito — entrada/estado que falha → resultado errado — bloqueia? sim/não>
+VEREDITO: aprovado | bloqueado | incompleto | plano-diverge
+NOTA: <final> · TENTATIVAS: <0 a 2>
+DIMENSÕES: <1 a 8 → nota → evidência em 1 linha>
+CORRIGI: <arquivo:linha — defeito — o que falhava → commit>
+FALTOU: <o que ficou abaixo de 10 e por quê, ou "nada">
+MUST_PASS: <comando → últimas linhas da saída>
+JÁ EXISTIA: <defeitos anteriores à task, ou "nada">
 NÃO VERIFIQUEI: <lista>
+```
+
+Para o **Advisor final**, use o mesmo brief com `feature inteira`, o diff completo, os Goals e Must-Haves no lugar da task, e acrescente: `Cada task já passou no próprio gate. Procure o que só aparece entre elas: contrato entre tasks, duplicação, fluxo de ponta a ponta, segurança do conjunto.`
+
+O que fazer com cada veredito está no passo 4 da skill. Ao devolver depois de `plano-diverge`, mande a decisão tomada e quantas tentativas ele ainda tem.
+
+### Interface: advisor
+
+```
+Esta entrega tem interface. Valide UI e UX na tela real, com screenshots. Não julgue pelo código.
+Onde ver: <URL/rota | janela do app desktop | simulador> · Como abrir: <comando, porta só sua, usuário de teste>
+Design system e telas vizinhas: <paths/URLs> · Direção combinada: <parecer, se houve>
+
+Confira em ~390px e ~1440px (ou nos tamanhos de janela do app), e em claro/escuro se houver os dois:
+- a ação principal é óbvia e o fluxo termina sem explicação
+- no que a task criou ou mudou, os estados vazio, carregando, erro e sucesso existem e dizem o que fazer
+- nada estoura, corta, sobrepõe ou pula; nenhum erro no console
+- teclado, foco visível, rótulos, contraste AA, alvos de toque
+- mesmos componentes, espaçamentos, cores e tom das telas vizinhas
+
+Corrija e olhe de novo. Salve screenshots em <path absoluto>/logs/. Na dimensão 8, devolva a tela, a largura e o path do screenshot de cada ponto conferido.
+Não conseguiu abrir a tela? A dimensão 8 fica como NÃO VERIFICADO e a task não é aprovada.
 ```
 
 ---
@@ -84,7 +167,7 @@ NÃO VERIFIQUEI: <lista>
 Use a feature <nome> como uma pessoa usaria e descubra onde ela não faz sentido. Não leia a implementação antes de usar.
 
 O que ela promete: <Goals e Truths> · Fora do escopo: <Non-Goals>
-Como subir e acessar: <comando, URL, porta livre, usuário de teste> · Demo Script: <passos>
+Como subir e acessar: <comando, URL ou app, porta livre, usuário de teste> · Demo Script: <passos>
 
 Execute de 4 a 8 situações, escolhidas para esta feature:
 - caminho feliz, do início ao fim
@@ -117,32 +200,7 @@ Em até 25 linhas: hierarquia da tela, componentes existentes a reusar, estados 
 
 ---
 
-## Validador de UX (depois de implementar)
-
-```
-Valide a interface de <telas/fluxos> na tela real, com navegador e screenshots. Não julgue pelo código.
-
-Como subir e acessar: <comando, URL, porta livre, usuário de teste>
-Design system e telas vizinhas: <paths/URLs> · Direção combinada: <parecer, se houve>
-
-Confira em ~390px e ~1440px, e em claro/escuro se o projeto tiver os dois:
-- a ação principal é óbvia e o fluxo termina sem explicação
-- estados vazio, carregando, erro e sucesso existem e dizem o que fazer
-- nada estoura, corta, sobrepõe ou pula; nenhum erro no console
-- teclado, foco visível, rótulos, contraste AA, alvos de toque
-- mesmos componentes, espaçamentos, cores e tom das telas vizinhas
-
-Devolva:
-VEREDITO: aprovado | bloqueado
-ACHADOS: <tela/largura — problema — screenshot — correção sugerida — bloqueia? sim/não>
-Bloqueia só o que impede ou confunde o uso, quebra layout ou acessibilidade, ou foge do design system. Gosto pessoal é sugestão.
-```
-
-Sem navegador disponível, o validador não aprova: devolve `NÃO VERIFICADO`, e isso vai para o relatório final.
-
----
-
-## Consultor (quando travar)
+## Consultor (dúvida de abordagem)
 
 Use a ferramenta de conselheiro do ambiente, se houver; senão, um subagente novo. Leve evidência, não a sua tese.
 
