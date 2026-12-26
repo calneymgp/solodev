@@ -53,7 +53,7 @@ flowchart TB
 
 ## Built for one person, not twenty
 
-Most AI dev frameworks were written for **teams**: phases, sprints, epics, OKRs, sub-rituals, agent boards, integration officers. You are not twenty people. You are one person shipping a feature this afternoon.
+Most AI dev frameworks were written for **teams**: milestones, sprints, epics, OKRs, sub-rituals, agent boards, integration officers. You are not twenty people. You are one person shipping a feature this afternoon.
 
 **solodev removes the ceremony.** What's left is the smallest set of disciplines that consistently prevents AI from making you regret asking it to code:
 
@@ -61,8 +61,8 @@ Most AI dev frameworks were written for **teams**: phases, sprints, epics, OKRs,
 |---|---|---|
 | Stress-test the idea | `/dev-brainstorm` — 1 question at a time, with recommendation | Persona workshops, opportunity sizing |
 | Decide with evidence | `/dev-council` — three opposing profiles, web research, one recommendation | Architecture review boards, weighted scoring matrices |
-| Plan that survives reset | `/dev-plan` — atomic tasks, verifiable acceptance, vertical slices | Phases, milestones |
-| Execute reliably | `/dev-coding` — one coordinator, subagents that implement, review and validate, a single PR | Orchestration servers, shared state machines, agent boards |
+| Plan that survives reset | `/dev-plan` — phases → tasks → subtasks, every subtask owned by a numbered agent, verifiable acceptance | Sprints, milestones, estimates in points |
+| Execute reliably | `/dev-coding` — one orchestrator, medium-effort executors, a high-effort advisor that fixes and scores each task, a single PR | Orchestration servers, shared state machines, agent boards |
 | Kill bugs with method | `/dev-fix` — feedback loop first, falsifiable hypotheses, one probe each | Trial-and-error, "change it and see if it passes" |
 | Ship what's verified | `/dev-ship` — Must-Haves, demo script, diff review, security pass | Release trains, change-advisory boards, sign-off matrices |
 
@@ -72,11 +72,11 @@ Solo devs lose more time to **planning theater** than to bad code. Symptoms you'
 
 - BRD → PRD → TDD → ADR → RFC → SDS for a CRUD endpoint
 - 14-page spec where 2 paragraphs would land the same outcome
-- "Phase 3 of 7" for a feature that could ship Friday
+- Seven phases for a feature that fits in one
 - Backlog grooming for a backlog you alone wrote yesterday
 - A `must_haves` checklist with 30 items, of which 25 are obvious to anyone reading the code
 
-**The 9 vs 10 rule:** a 9/10 implementation shipped today compounds. A 10/10 plan that ships in three weeks rots. Solo devs win on velocity, not polish. solodev biases every default toward the 9.
+**The 9 vs 10 rule:** a 9/10 *plan* you start today beats a 10/10 plan that takes three weeks. Don't polish the plan. The *code* is the opposite: subagents make quality cheap, so each task has to score 10 at its gate (9.5 is accepted only after two honest attempts, and it gets reported).
 
 ### What stayed
 
@@ -89,12 +89,12 @@ Solo devs lose more time to **planning theater** than to bad code. Symptoms you'
 
 ### What we cut
 
-- ❌ Phases, sprints, epics, OKRs (you have tasks and subtasks)
+- ❌ Sprints, epics, milestones, OKRs (you have phases, tasks and subtasks, and a small feature has one phase)
 - ❌ Orchestration infrastructure (no server, queue or state machine — the `PLAN.md` and git are the state)
 - ❌ Goal trees with 30 must-have rows (3–5 verifiable truths is enough)
 - ❌ SUMMARY chaining between adjacent plans (false dependencies)
 - ❌ User-setup documents separated from the plan (just put it inline)
-- ❌ Spec-kit-style rigid phase gates (iterate, don't waterfall)
+- ❌ Gates that wait for a human (the quality gate is a subagent; you approve once, at the start)
 
 ---
 
@@ -114,13 +114,21 @@ Three subagents debate one decision. A domain specialist and a provocateur alway
 
 ### `/dev-plan`
 
-Transforms the `BRIEF.md` (or a finished discussion) into an atomic `PLAN.md`. Vertical slice tasks. Each task has: `type`, `effort`, `slice`, `depends_on`, `read_first`, `files_modified`, `action`, `acceptance` (verifiable), `must_pass`, and `rollback` (for tasks that touch migrations, public contracts, or prod data). Plus a Must-Haves block (truths, artifacts, key links) and a 60-second demo script that get verified at the end. Every material decision logs the choice plus the rejected alternative, and the plan ships as `draft` until an explicit `Approve` flips it to `ready`. **No code in the plan.**
+Transforms the `BRIEF.md` (or a finished discussion) into a `PLAN.md` structured as **phases → tasks → subtasks**. A phase ends in something you can demo, a task is a vertical slice, and every subtask belongs to one task and is owned by one numbered agent (`agente 1`, `agente 2`...). One agent per task is the default; independent blocks with separate files get 2 to 5. Drift is designed out up front: one owner per file, explicit order, and a written `contract` between agents. Each task also carries `size`, `depends_on`, `ui` (where to see the screen), `advisor` (high or xhigh), `read_first`, `acceptance` (verifiable), `must_pass`, and `rollback` (for tasks that touch migrations, public contracts, or prod data). Plus a Must-Haves block (truths, artifacts, key links) and a 60-second demo script that get verified at the end. Every material decision logs the choice plus the rejected alternative, and the plan ships as `draft` until an explicit `Approve` flips it to `ready`. **No code in the plan.**
 
 **Use when:** the BRIEF is closed and you want an execution document that runs in one shot.
 
 ### `/dev-coding`
 
-Takes the `PLAN.md` and runs it to the end by orchestrating subagents. The main agent only coordinates: it derives waves from `depends_on` and `files_modified`, dispatches implementers (in parallel only when their files don't overlap, each in its own worktree), integrates everything into one feature branch, and re-runs `must_pass` there — a subagent saying "it passed" is not proof. No task is checked off without a code review by a fresh-context reviewer. The finished feature then goes through Must-Haves, a real smoke test, a use-case simulator, and a UX validator when there is an interface. Failures loop back with a cap, blocked tasks are reported instead of hidden, and it all lands as a **single PR**. Dispatch briefs live in `BRIEFS.md`.
+Takes the `PLAN.md` and runs it to the end, phase by phase, by orchestrating the agents the plan already named. Same vocabulary as `/dev-plan`, same contract.
+
+- **Executors** run on your session's model at **medium** effort, in parallel only when their files don't overlap.
+- **Every 15 minutes** the orchestrator does a round: reads each agent's log and worktree, replaces the ones that are stuck or dead, and stops drift while it's small.
+- **Every finished task** goes to an **advisor**: same model, **high or extra-high** effort, fresh context. It hunts silent bugs, code errors, messy functions, unused code and bad merges between subtasks, **fixes what it finds**, and scores the task. The target is 10; 9.5 is accepted after two attempts and shows up in the final report; below that the task is blocked.
+- **UI work** is built and approved looking at the real screen, in the browser or in the desktop app itself.
+- **"It passed" is not proof:** the orchestrator re-runs `must_pass` and reads the advisor's diff.
+
+The finished feature then goes through Must-Haves, a real smoke test, a use-case simulator and a final advisor. It all lands as a **single PR**. Dispatch briefs live in `BRIEFS.md`.
 
 **Use when:** you have a plan in Markdown and want it executed, validated and ready to ship.
 
@@ -158,14 +166,15 @@ Open any Claude Code session and type `/` — the six skills appear in autocompl
 
 2. > /dev-plan
    Reads BRIEF + your CLAUDE.md + codebase, writes PLAN.md.
-   Atomic tasks, vertical slices, effort, rollback, must-haves, demo script.
+   Phases → tasks → subtasks, numbered agents, contracts, must-haves, demo script.
 
 3. > /clear  (optional — reset context)
    PLAN.md is auto-sufficient.
 
 4. > /dev-coding
-   Coordinates subagents in waves: implement → integrate → review → [x].
-   Then smoke test, use-case simulation and UX validation. One PR.
+   Phase by phase: agents execute → merge → advisor fixes and scores → [x].
+   A round every 15 min catches stuck agents. Then smoke test, use-case
+   simulation and a final advisor. One PR.
    → /dev-fix any time a bug appears.
 
 5. > /dev-ship
@@ -180,6 +189,7 @@ Outputs live in:
 ├── BRIEF.md          # /dev-brainstorm (optional)
 ├── PLAN.md           # /dev-plan       (source of truth)
 ├── DISCOVERY.md      # /dev-plan       (when library research was needed)
+├── logs/             # /dev-coding     (one log per subagent, never committed)
 └── SUMMARY.md        # /dev-ship       (on completion)
 ```
 

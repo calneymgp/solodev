@@ -1,31 +1,43 @@
 ---
 name: dev-plan
-description: Transforma um BRIEF (ou ideia já discutida) em PLAN.md atômico e ONE SHOT — tasks com critério verificável, vertical slices, must-haves observáveis e esforço estimado, executado do começo ao fim em uma tacada só, sem checkpoints, sem gates e sem paradas no meio. Sem código no plano. Use quando o usuário disser "/dev-plan", "monta o plano", "transforma em plano", "vamos planejar", "quero plano atômico", "one shot", ou pedir para estruturar tasks/subtasks após brainstorming.
+description: Transforma um BRIEF (ou ideia já discutida) em PLAN.md ONE SHOT organizado em fases, tasks e subtasks, com cada subtask atribuída a um subagente numerado (agente 1, agente 2...) e um gate de qualidade nota 10 por task. Traz critério verificável, vertical slices, dono por arquivo e contrato entre agentes para evitar drift, must-haves observáveis e validação visual obrigatória quando há interface. Sem código no plano e sem parada humana depois do Approve. Use quando o usuário disser "/dev-plan", "monta o plano", "transforma em plano", "vamos planejar", "quero plano atômico", "one shot", ou pedir para estruturar fases/tasks/subtasks após brainstorming.
 ---
 
-# /dev-plan — Plano atômico, ONE SHOT, sem código
+# /dev-plan — Plano em fases, tasks e subtasks, pronto para subagentes
 
-> **ONE SHOT explícito:** este plano é massivo e contínuo — após o Approve único na entrada, a execução via `/dev-coding` roda do começo ao fim **sem checkpoints, sem gates, sem perguntas no meio e sem pontos de reset**. Todas as decisões já vêm fechadas em `## Decisions`. O único stop permitido no ciclo inteiro é o Approve antes de começar.
+Esta skill produz `.plans/<feature>/PLAN.md`, um documento auto-suficiente. Uma sessão nova, lendo só esse arquivo e o CLAUDE.md do projeto, executa a feature inteira via `/dev-coding`: orquestra os subagentes que o plano já nomeou, passa cada task pelo gate de qualidade e vai até o fim.
 
-Esta skill produz `.plans/<feature>/PLAN.md` — um documento auto-suficiente. Uma sessão de Claude Code, lendo só esse arquivo + o CLAUDE.md do projeto, executa a feature inteira via `/dev-coding` em uma tacada só.
+> **ONE SHOT:** depois do Approve único na entrada, nada para no meio para pedir confirmação. O gate de cada task é automático: quem valida e corrige é um subagente, nunca uma pessoa.
+
+## Vocabulário (o mesmo do `/dev-coding`)
+
+| Termo | O que é |
+|---|---|
+| **Fase** | Grupo de tasks que termina em algo demonstrável. A fase seguinte só começa quando toda task da anterior passou pelo gate. Task bloqueada segura só o que depende dela. |
+| **Task** (`task-01`) | Fatia vertical da feature. É a unidade do gate. |
+| **Subtask** (`01.1`) | Passo concreto. Pertence a **uma** task e tem **um** agente dono. |
+| **Agente N** | Subagente executor de uma ou mais subtasks da mesma task. Mesmo modelo da sessão, esforço **Medium**. Numeração contínua no plano inteiro. |
+| **Advisor** | Subagente do gate. Mesmo modelo, esforço **High** ou **Extra High**. Valida a task pronta, corrige o que achar e dá a nota. |
+| **Ronda** | A cada 15 minutos, quem orquestra lê os logs e confere se cada subagente está vivo e no trilho. |
+| **Drift** | Agente fazendo algo diferente do plano: outro arquivo, outro contrato, escopo a mais. |
 
 ## Princípios não-negociáveis
 
-1. **Sem código no plano.** Sem snippets de implementação, sem TypeScript, sem SQL. Apenas: decisões, áreas afetadas, contratos de interface (prose), critérios de aceite verificáveis. Exceção rara: snippet de tipo/schema/state-machine quando isso encoda a decisão de forma mais precisa que prosa.
+1. **Sem código no plano.** Sem snippets de implementação, sem TypeScript, sem SQL. Apenas: decisões, áreas afetadas, contratos de interface (prosa), critérios de aceite verificáveis. Exceção rara: snippet de tipo/schema/state-machine quando isso encoda a decisão de forma mais precisa que prosa.
 
-2. **Tasks atômicas com critério verificável.** Cada task tem `acceptance` que pode ser checada via grep / build / test, não "feito quando funcionar".
+2. **Todo plano tem a mesma estrutura.** Fases → tasks → subtasks, com agentes, contrato e gate. Vale para plano pequeno também: ele só tem uma fase e poucos agentes. Subtask solta, sem task ou sem agente dono, é erro de plano.
 
-3. **Vertical slices preferidos.** Cada task corta TODAS as camadas (schema → API → UI → test) em uma fatia fina, NÃO uma camada inteira por vez. Antipadrão: task-01 = todos os models, task-02 = todas as APIs, task-03 = toda UI.
+3. **Tasks atômicas com critério verificável.** Cada task tem `acceptance` que pode ser checada via grep / build / test, não "feito quando funcionar".
 
-4. **Zero checkpoints, zero resets.** O plano NÃO contém `checkpoint:decision`, `checkpoint:human-verify`, pontos de `/clear` nem seção `## Reset Protocol`. Nada pausa a execução no meio: o plano entra pronto e sai executado. Se algo era incerto, vira `## Decision` fechada antes do Approve — nunca pergunta durante a execução.
+4. **Vertical slices.** Cada task corta TODAS as camadas (schema → API → UI → test) em uma fatia fina. Antipadrão: task-01 = todos os models, task-02 = todas as APIs. O mesmo vale para fases: "Fase 1 = banco" não demonstra nada. A divisão por camada só cabe **dentro** da task, entre agentes, com contrato escrito.
 
-5. **Karpathy mínimo necessário.** Não invente fases, milestones, OKRs, riscos especulativos. Se a feature cabe em 5 tasks, são 5 tasks — não invente sub-sprints.
+5. **Uma aprovação humana na entrada, nenhuma dentro.** O usuário responde `Approve` / `Changes` / `Cancel` uma vez. Depois disso o plano não tem `checkpoint:decision`, `checkpoint:human-verify`, ponto de `/clear` nem `## Reset Protocol`. O que era incerto vira `## Decisions` fechada antes do Approve. Por quê: corrigir granularidade no plano custa 1 turn; parar no meio quebra o one-shot.
 
-6. **Decisão sem evidência é chute.** Toda decisão material registra escolha + alternativa descartada + motivo em 1 linha. Por quê: o executor (você pós-`/clear`, ou outra sessão) não deve reinventar tradeoffs já feitos — nem descobrir tarde que havia uma opção melhor.
+6. **Mínimo necessário (Karpathy).** Feature pequena tem 1 fase. Cada task custa pelo menos dois subagentes (executor + advisor), então task que sozinha não demonstra nada se junta à vizinha. Sem milestones, OKRs, sprints ou riscos especulativos.
 
-7. **Um gate na entrada, zero gates dentro.** O plano é apresentado uma vez, o usuário responde `Approve` / `Changes` / `Cancel` — este é o ÚNICO stop do ciclo. Após o Approve, a execução é ONE SHOT até os Must-Haves, sem pausa para confirmação, escolha ou verificação humana. Por quê: corrigir granularidade no plano custa 1 turn; parar no meio do `/dev-coding` quebra o one-shot.
+7. **Decisão sem evidência é chute.** Toda decisão material registra escolha + alternativa descartada + motivo em 1 linha. Por quê: o executor não deve reinventar tradeoffs já feitos, nem descobrir tarde que havia uma opção melhor.
 
-8. **Regra de PRs do dono (11/11/2026, inegociável).** Até 10 tasks = **1 PR só**. Mais de 10 tasks = **no máximo 2 PRs**. Nunca 1 PR por task nem por "entrega" pequena. Tudo é desenvolvido (em paralelo, se quiser), integrado num branch, validado de uma vez (testes de contrato, tsc, build, revisão do advisor) e vai para produção de uma vez: 1 ship, 1 deploy, smokes no fim. Revisor/advisor que sugerir quebrar em mais PRs está fora da regra: registre o risco no plano e mantenha 1–2 PRs. Por quê: plano de 20 tasks em 15 PRs (10–11/11/2026) gastou ~5 h só em fila de ship (16–20 min de gates cada, em série, dividida com outras sessões) e virou a maior dor do ciclo.
+8. **Regra de PRs do dono (11/11/2026, inegociável).** Até 10 tasks = **1 PR só**. Mais de 10 tasks = **no máximo 2 PRs**. Nunca 1 PR por fase, por task nem por "entrega" pequena. Tudo é desenvolvido (em paralelo, se quiser), integrado num branch, validado de uma vez (testes de contrato, tsc, build, advisor final) e vai para produção de uma vez: 1 ship, 1 deploy, smokes no fim. Advisor que sugerir quebrar em mais PRs está fora da regra: registre o risco no plano e mantenha 1–2 PRs. Por quê: plano de 20 tasks em 15 PRs (10–11/11/2026) gastou ~5 h só em fila de ship (16–20 min de gates cada, em série, dividida com outras sessões) e virou a maior dor do ciclo.
 
 ## Processo
 
@@ -59,36 +71,49 @@ Se há decisão pendente sobre lib / API / approach que o BRIEF não fechou, ati
 
 **Quando NÃO fazer discovery:** padrão já estabelecido no projeto, decisão trivial, ou o BRIEF já fechou.
 
-### 4. Quebra em tasks (vertical slices)
+### 4. Quebra em fases, tasks e subtasks
 
-Heurísticas de granularidade:
-- **2-5 subtasks por task.** Se passou disso, divida.
-- **1 task = 1 vertical slice demoável.** Após completar, algo observável melhorou (mesmo que feature flag).
-- **Tasks independentes em paralelo** se não compartilham arquivos.
-- **PRs: ≤ 10 tasks = 1 PR; > 10 = no máximo 2** (princípio 8). O plano tem uma seção `## PR` dizendo qual task vai em qual PR; com 2 PRs, divida por área (ex.: back de dados × experiência do agente), nunca por ordem de chegada.
-- **Tasks com dependência genuína** marcam `depends_on`.
+**Fases:** agrupe tasks que, juntas, entregam algo que dá para ver funcionando. Dê à fase o nome desse resultado, não o da camada. Mais de uma fase só quando o que vem depois precisa mesmo do que veio antes.
 
-Tipos de task (só estes dois — checkpoint NÃO existe nesta skill):
-- `auto` — Claude executa fim-a-fim sozinho, sem parar
-- `tdd` — vale red-green-refactor (heurística: dá pra escrever `expect(fn(in)).toBe(out)` antes de `fn`?)
+**Tasks:**
+- **1 task = 1 vertical slice demoável.** Ao completar, algo observável melhorou (mesmo que atrás de feature flag).
+- **2 a 8 subtasks por task.** Passou disso, divida a task.
+- Dependência genuína entra em `depends_on`. Tasks que mexem no mesmo arquivo também, com o motivo: `[task-01] (mesmo arquivo)`. O resto da fase corre em paralelo.
+- **PRs:** ≤ 10 tasks = 1 PR; > 10 = no máximo 2 (princípio 8). A seção `## PR` diz qual task vai em qual PR; com 2 PRs, divida por área (ex.: back de dados × experiência do agente), nunca por ordem de chegada.
 
-> Verificação humana/teste visual não é task separada: vira `acceptance` automatizável (comando, grep, teste, screenshot diff) dentro da própria task. Decisão entre opções não pausa: fecha em `## Decisions` antes do Approve.
+**Subtasks:** passo concreto, com valores e nomes exatos, e os próprios `files_modified`. O ID carrega a task: `01.3` é a terceira subtask da `task-01`.
 
-Campos novos por task:
-- **effort:** `S` (minutos) | `M` (até ~1h) | `L` (1 sessão). Se alguma task é L, provavelmente deve ser dividida.
-- **rollback:** OBRIGATÓRIO para task que toca migration, contrato público, dado de produção ou config de deploy. 1 linha: como desfazer. Tasks sem risco: omitir o campo.
+**Campos da task:**
+- **type:** `auto` (executor faz fim a fim) ou `tdd` (vale red-green-refactor; heurística: dá pra escrever `expect(fn(in)).toBe(out)` antes de `fn`?). Numa task `tdd` com tela, o ciclo vale para a lógica; a parte visual se confere na tela. Não existe tipo checkpoint.
+- **size:** `S` (minutos) | `M` (até ~1h) | `L` (1 sessão; provavelmente deve ser dividida). É o tamanho do trabalho, não o esforço do modelo.
+- **ui:** `sim` se toca tela, componente, estilo ou texto visível. Com `sim`, diga **onde ver** (rota, URL, janela do app desktop, simulador) e **como abrir**. Isso obriga executor e advisor a trabalhar olhando a tela real.
+- **advisor:** `xhigh` se a task tem `rollback`, toca autenticação, permissão ou dinheiro, ou sustenta a maioria das outras. Nos demais casos, `high`.
+- **rollback:** OBRIGATÓRIO para task que toca migration, contrato público, dado de produção ou config de deploy. 1 linha: como desfazer. Sem risco: omitir o campo.
 
-### 5. Execução ONE SHOT (sem reset, sem pausa)
+> Teste visual não é task separada nem parada humana: faz parte do trabalho do agente e do gate do advisor.
 
-O plano é massivo e contínuo por desenho — NÃO marque pontos de `/clear`, NÃO insira linhas `🔄`, NÃO fracione em sessões:
+### 5. Distribua os agentes (é aqui que se evita drift)
 
-- Todas as tasks correm em sequência na mesma execução, da task-01 até os Must-Haves.
-- Se uma task gera muito ruído de exploração, a task seguinte carrega o contexto via `read_first` + `## Status Log` — nunca via reset.
-- O PLAN.md é a memória externa; a execução é descartável só no sentido de re-rodável, não de interrompível.
+Quem decide a divisão é o plano, não o orquestrador na hora. Para cada task:
+
+| Situação | Agentes |
+|---|---|
+| Subtasks mexem nos mesmos arquivos, ou uma depende da outra | **1 agente** com todas elas. É o padrão. |
+| Há blocos independentes, com arquivos separados e contrato claro entre eles | **2 a 5 agentes**, um por bloco |
+| Precisaria de mais de 5 | A task está grande: divida |
+
+Dividir tem custo: cada agente relê o contexto, e cada fronteira entre agentes é um lugar onde o drift nasce. Só divida quando o ganho de tempo é real.
+
+Regras que valem sempre:
+1. **Cada subtask tem um agente dono**, e um agente não atravessa tasks.
+2. **Cada arquivo tem um dono por vez.** Dois agentes em paralelo nunca listam o mesmo path em `files_modified`. Lockfile, migration, schema, tipos gerados e config global também contam: ficam com um agente só, e os outros esperam por ele.
+3. **Ordem explícita.** Cada agente diz se começa já ou de quem ele espera. Agente de tela precisa ver a tela funcionando: ele espera quem cria o dado, ou é o mesmo agente.
+4. **`contract` escrito** quando a task tem 2 ou mais agentes, ou quando outra task consome o que esta cria: nomes, paths, formato do dado, erros e quem cria × quem consome. Em prosa, com identificadores exatos. Se dois agentes poderiam entender coisas diferentes, o contrato está incompleto.
+5. **Fronteira negativa.** Se for tentador um agente invadir a parte do outro, escreva na subtask o que ele **não** faz.
 
 ### 6. Defina Must-Haves (goal-backward)
 
-Após listar tasks, escreva o que precisa ser VERDADE quando tudo acabar. 3 categorias enxutas (verificadas no fim da mesma tacada — se alguma falhar, o executor gera fix-tasks e continua, sem pedir permissão):
+Após listar tasks, escreva o que precisa ser VERDADE quando tudo acabar. 3 categorias enxutas (verificadas no fim da mesma tacada — se alguma falhar, o `/dev-coding` corrige e continua, sem pedir permissão):
 - **Truths:** behaviors observáveis (ex.: *"user consegue criar X via UI"*)
 - **Artifacts:** arquivos que devem existir com substância real (ex.: `src/foo/bar.ts` > 30 linhas, exporta `[X, Y]`)
 - **Key Links:** conexões críticas via regex (ex.: `src/api/route.ts` faz `fetch('/api/x')` — regex `fetch\(['"]/api/x`)
@@ -108,29 +133,36 @@ Se não há risco sistêmico, escreva `Nenhum — risco isolado por task (ver ro
 
 ### 8. Escreva o PLAN.md
 
-Use [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) como esqueleto. Resultado final em `.plans/<feature>/PLAN.md`, salvo com `status: draft`.
+Use [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) como esqueleto. A seção `## Execution` do template é fixa: copie sem alterar, porque é o acordo com o `/dev-coding`. Resultado final em `.plans/<feature>/PLAN.md`, salvo com `status: draft`.
 
-Antes de apresentar, **releia o arquivo salvo** e cheque: tasks cobrem os Goals? Cada task tem `acceptance` verificável? Tasks de risco têm `rollback`? `## Decisions` tem alternativa descartada? Não apresente um plano que você não auditou.
+Antes de apresentar, **releia o arquivo salvo** e cheque:
+- As tasks cobrem os Goals? Cada `acceptance` é verificável? `## Decisions` tem alternativa descartada?
+- Toda subtask tem task, agente dono e `files_modified`?
+- Algum arquivo aparece em dois agentes que correm em paralelo, na mesma task ou em tasks da mesma fase?
+- Task com 2 ou mais agentes tem `contract`? Task com interface diz onde ver e como abrir, e o agente da tela não corre antes de quem cria o dado?
+- Task de risco tem `rollback` e `advisor: xhigh`?
+
+Não apresente um plano que você não auditou.
 
 ### 9. Quiz + aprovação (1 turn)
 
 Apresente ao usuário em 1 mensagem:
-- Lista numerada de tasks (título + tipo + effort + 1 linha do que faz)
-- Esforço total estimado (soma dos S/M/L)
+- Fases, com as tasks de cada uma (título + size + agentes + 1 linha do que faz)
+- Total de subagentes (executores, um advisor por task, simulador e advisor final) e o que corre em paralelo: é o que o plano vai custar
 - Decisões materiais fechadas (1 linha cada)
 - Pergunta: *"Granularidade ok? Alguma task deveria ser dividida ou fundida? Algum critério de aceite que vai falhar como `must_pass`?"*
 
 E finalize pedindo explicitamente: **`Approve` / `Request changes` / `Cancel`**.
 
-Depois pare. Não execute nenhuma task, não edite código, não rode comandos de implementação até o Approve explícito. Em `Request changes`, revise, re-audite e apresente de novo. Em `Cancel`, pare. No Approve, vire o frontmatter para `status: ready` e a execução segue ONE SHOT até o fim — este foi o único gate.
+Depois pare. Não execute nenhuma task, não edite código, não rode comandos de implementação até o Approve explícito. Em `Request changes`, revise, re-audite e apresente de novo. Em `Cancel`, pare. No Approve, vire o frontmatter para `status: ready` e entregue o próximo passo. Quando o `/dev-coding` começar, ele segue ONE SHOT até o fim: esta foi a única aprovação humana.
 
 ## Variantes (quando não é feature)
 
-O template default é implementação. Para os dois casos abaixo, adapte as seções — sem criar cerimônia nova:
+O template default é implementação. Fases, tasks, subtasks, agentes e gate continuam nos dois casos abaixo; muda só o conteúdo.
 
-**Debug** (`type: debug` no frontmatter): troque `## Tasks` por hipóteses falsificáveis — cada item tem hipótese / observação necessária / evidência que confirma ou refuta. Must-Haves viram "reprodução + evidência de causa". O resto (Discovery, Risks) continua igual. Sem checkpoints aqui também: hipótese inconclusiva vira próxima hipótese, não pergunta ao user.
+**Debug** (`type: debug` no frontmatter): cada task é uma hipótese falsificável, e as subtasks são as observações que a confirmam ou refutam. O gate confere a evidência. Must-Haves viram "reprodução + evidência de causa". Hipótese inconclusiva vira a próxima hipótese, não pergunta ao user.
 
-**Migração/rollout** (`type: migration` no frontmatter): tasks viram fases encadeadas (fase N só começa se `<condição>` verificável por comando — gate automático, nunca pergunta humana); `## Risks` ganha monitoramento + impacto visível ao usuário; cada fase tem `rollback` obrigatório (executado pelo executor se a condição falhar, sem parar para pedir).
+**Migração/rollout** (`type: migration` no frontmatter): cada fase ganha uma **condição de entrada** verificável por comando e `rollback` obrigatório, executado sem parar para pedir se a condição falhar. `## Risks` ganha monitoramento + impacto visível ao usuário.
 
 Se não é nenhum dos três (feature, debug, migração), o default de feature provavelmente serve — não invente um quarto template sem motivo real.
 
@@ -141,6 +173,7 @@ Se não é nenhum dos três (feature, debug, migração), o default de feature p
 ├── BRIEF.md          (output de /dev-brainstorm — opcional)
 ├── PLAN.md           (output desta skill — source of truth)
 ├── DISCOVERY.md      (opcional, quando lib choice precisa de research)
+├── logs/             (um log por subagente, escrito durante o /dev-coding; fora do commit)
 └── SUMMARY.md        (output de /dev-ship ao terminar)
 ```
 
@@ -151,6 +184,7 @@ Bom critério de aceite:
 - ✅ `<test runner> test foo` passa (`npm test`, `pytest tests/foo`, `cargo test foo`, etc.)
 - ✅ Endpoint `POST /api/x` retorna 201 com body válido em smoke
 - ✅ Migration `2026XX_foo.sql` cria tabela `foo` com PK `id uuid`
+- ✅ Na tela `/foo`, clicar em "Fixar" leva o item ao topo e ele continua lá após recarregar (ação → resultado observável)
 
 Mau critério de aceite:
 - ❌ "Funciona corretamente"
@@ -165,15 +199,19 @@ Mau critério de aceite:
 - ❌ **Critério vago** ("funciona", "está ok", "user consegue usar")
 - ❌ **Reflexive chaining** (task-03 `depends_on: [02]` só porque vem depois)
 - ❌ **Sem `read_first`** (executor modifica arquivo sem ler estado atual)
-- ❌ **Fases/sprints/epics inventados** (solo dev — chama de task e subtask)
+- ❌ **Fase de enfeite** (fase que não termina em nada demonstrável, ou três fases onde cabia uma)
+- ❌ **Subtask órfã** (sem task ou sem agente dono: ninguém faz, ou dois fazem)
+- ❌ **Agentes em paralelo no mesmo arquivo, ou sem `contract`** (cada um inventa a sua versão; é a origem do drift)
+- ❌ **Agente por subtask no automático** (cinco agentes para cinco passos encadeados é mais lento e mais caro que um)
+- ❌ **Task com interface sem dizer onde ver a tela** (executor trabalha às cegas)
 - ❌ **Documentar coisa que CLAUDE.md já documenta** (DRY com o repo)
 - ❌ **Must-Haves de mais** (3-5 truths, não 20 — caso contrário não testamos no fim)
 - ❌ **Task com migration sem `rollback`** (o campo existe para te salvar às 23h de uma sexta)
-- ❌ **Checkpoint no meio do plano** (`checkpoint:decision`, `checkpoint:human-verify`, gate de fase com pergunta, "aguardar aprovação do user" — tudo isso quebra o ONE SHOT; decisão vira `## Decisions` antes do Approve, verificação vira `acceptance` automatizável)
+- ❌ **Parada humana no meio do plano** (`checkpoint:decision`, `checkpoint:human-verify`, fase que espera "ok do user" — tudo isso quebra o ONE SHOT; decisão vira `## Decisions` antes do Approve, verificação vira `acceptance` ou gate do advisor)
 - ❌ **Ponto de reset/`/clear` no meio do plano** (linha `🔄`, seção `Reset Protocol` — execução é contínua; contexto passa via `read_first` + `Status Log`)
 - ❌ **Decisão sem alternativa descartada** ("usamos X" sem dizer por que não Y — o tradeoff volta pra te morder no meio da execução)
 - ❌ **Discovery por resumo de busca** (listar fonte que você não abriu — recomendação vira chute com link bonito)
-- ❌ **Executar antes do Approve** (começar a task-01 "enquanto isso" — o gate existe porque replan é mais barato que rework)
+- ❌ **Executar antes do Approve** (começar a task-01 "enquanto isso" — a aprovação existe porque replan é mais barato que rework)
 
 ## Plan Mode interaction
 
@@ -182,10 +220,10 @@ Esta skill funciona bem dentro do Plan Mode do Claude Code. Se você está em pl
 2. Escreva o PLAN.md (`status: draft`), re-audite, apresente via `ExitPlanMode`
 3. Após aprovação, vire para `status: ready` em `.plans/<feature>/PLAN.md` e sugira `/dev-coding`
 
-Se NÃO está em plan mode: escreva o arquivo (`status: draft`), re-audite, apresente o quiz + gate de aprovação — e só considere fechado após o Approve explícito.
+Se NÃO está em plan mode: escreva o arquivo (`status: draft`), re-audite, apresente o quiz e peça a aprovação — e só considere fechado após o Approve explícito.
 
 ## Próximo passo
 
-Após Approve (com `status: ready` já virado):
+Após Approve (com `status: ready` já virado), diga e pare; quem chama o `/dev-coding` é o usuário, nesta sessão ou numa limpa:
 
-> *"PLAN.md aprovado e salvo em `.plans/<feature>/PLAN.md`. `/dev-coding` vai executar do começo ao fim em ONE SHOT, sem paradas."*
+> *"PLAN.md aprovado e salvo em `.plans/<feature>/PLAN.md`. `/dev-coding` vai orquestrar os <N> agentes, fase por fase, com gate nota 10 em cada task, até o fim e sem paradas."*
