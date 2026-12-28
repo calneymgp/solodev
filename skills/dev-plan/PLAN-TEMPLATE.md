@@ -79,9 +79,9 @@ brief: ./BRIEF.md         # se aplicável
 
 ## PR
 
-> Regra do dono: até 10 tasks = 1 PR; mais de 10 = no máximo 2 PRs. Nunca 1 PR por fase ou por task. Tudo validado e em produção de uma vez (1 ship por PR, smokes no fim).
+> Regra do dono: até 10 tasks = 1 PR; mais de 10 = no máximo 2 PRs. Nunca 1 PR por fase ou por task. Tudo validado e em produção de uma vez (1 ship por PR, smokes no fim). Isto diz quantas PRs, não autoriza merge; se o usuário já autorizou, escreva abaixo.
 
-- **PR único** (ou PR-1 / PR-2 por área): <tasks que entram em cada um>
+- **PR único** (ou PR-1 / PR-2 por área): <tasks que entram em cada um> · merge: <autorizado | pedir ok>
 
 ## Affected Areas
 

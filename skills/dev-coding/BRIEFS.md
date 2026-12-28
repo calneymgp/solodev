@@ -10,7 +10,7 @@ O subagente só sabe o que ele lê. `orq.sh prepara <logs>` separa os textos fix
 | Advisor (da task e final) | High ou Extra High | sim, para corrigir o que achar | `advisor.md` |
 | Simulador, Conselheiro de UX, Consultor | Medium; Consultor em High | não | `simulador.md`, `ux.md`, `consultor.md` |
 
-Todos no mesmo modelo da sessão. Quem abre a tela (`ui: sim`, Simulador) lê também o `navegador.md`; o advisor de `ui: sim`, mais o `interface-advisor.md`.
+Todos no mesmo modelo da sessão. Quem abre a tela (`ui: sim`, Simulador, advisor final se alguma task tem tela) lê também o `navegador.md`; os advisors, mais o `interface-advisor.md`.
 
 **Mensagem de despacho:**
 
@@ -67,7 +67,7 @@ Não conte ao advisor o que você acha do código nem elogie a entrega. No **adv
 - **Toda checagem passa por** `bash <logs>/orq.sh prova <nome> -- '<comando>'`, de dentro da worktree e com tudo commitado. Nome: `task-01-must_pass`. Ele grava o registro que vale como prova, mostra o fim da saída e, se o mesmo código já passou no mesmo comando, avisa em vez de repetir (`--de-novo` força, para teste instável).
 - Enquanto escreve, teste só o que você mudou, e pode rodar direto. Bateria ampla, build e typecheck sem cache levam `--pesada`: entram na fila da máquina.
 - Comando que pode passar de 10 minutos, ou que vai para a fila, roda em segundo plano. Até ele acabar, não edite nem commite nessa worktree, senão a prova não vale; adiante só leitura.
-- **Verde** é nenhuma falha além das que a base já tinha (lista no `projeto.md`, se houver).
+- **Verde** é: todos os comandos da linha rodaram e nenhuma falha é nova em relação à base (lista no `projeto.md`, se houver). Linha com `&&` para no primeiro erro: rode os seguintes como provas separadas.
 - **Recurso com trava** (conta de teste, porta, aparelho): `orq.sh pega <recurso> <seu nome>` antes e `solta` logo depois. Ocupado: faça outra parte e tente de novo.
 - Nada de dado real de cliente, gasto, mensagem a terceiros ou escrita em produção.
 - O que não conseguiu verificar, diga que não verificou.
@@ -105,7 +105,7 @@ Vale para navegador; em app desktop ou celular, use o próprio app ou o simulado
 
 **Faça**
 - Abra a tela antes de editar, para ver o estado atual, e de novo depois de cada mudança visual.
-- Use o script, a ferramenta e o login salvo do `projeto.md`. Abra o navegador uma vez e reaproveite até o fim.
+- Use o script, a ferramenta e o login salvo do `projeto.md`. Abra o navegador uma vez e reaproveite até o fim (se ele tem trava, até o fim da etapa, e solte).
 - Espere por um sinal: texto, elemento ou resposta da rede.
 - Para saber se **funciona**, leia texto, elementos, console e rede. Captura serve para julgar a **aparência**.
 - Confira ~390px e ~1440px (ou os tamanhos de janela do app), claro/escuro se houver, e os estados vazio, carregando, erro e sucesso.
