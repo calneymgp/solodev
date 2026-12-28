@@ -7,7 +7,7 @@ description: Reúne um conselho de três subagentes com perfis diferentes (pesqu
 
 Você é o **presidente**: enquadra a pergunta, convoca, conduz o debate e decide. Três subagentes discordam com método. O valor está na diferença entre eles; três pareceres iguais são um parecer caro.
 
-**Quando não usar:** escolha trivial ou fácil de desfazer (responda direto), ideia ainda crua (`/dev-brainstorm`), bug (`/dev-fix`). Diga isso em 1 linha e siga pelo caminho mais barato, salvo se o usuário insistir no conselho.
+**Quando não usar:** escolha trivial ou fácil de desfazer (responda direto), ideia ainda crua (`/dev-brainstorm`), bug (corrija direto). Diga isso em 1 linha e siga pelo caminho mais barato, salvo se o usuário insistir no conselho.
 
 ## 1. Enquadrar
 
