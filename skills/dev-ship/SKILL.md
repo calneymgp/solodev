@@ -16,7 +16,7 @@ Rode, na ordem, o que o projeto tiver (CLAUDE.md diz quais):
 2. Suite de testes completa (não só os módulos tocados)
 3. Lint
 
-**Qualquer vermelho para o ship aqui.** Vermelho vira fix-task (ou `/dev-fix`) — nunca "é flaky, ignora".
+**Qualquer vermelho para o ship aqui.** Vermelho vira fix-task — nunca "é flaky, ignora".
 
 ### 2. Must-Haves do PLAN.md (goal-backward)
 

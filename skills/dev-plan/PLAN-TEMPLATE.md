@@ -94,24 +94,29 @@ brief: ./BRIEF.md         # se aplicável
 ## Phases
 
 > Estrutura fixa: **fase → task → subtask**. Toda subtask pertence a uma task e tem um agente dono. Os agentes são numerados em sequência no plano inteiro (agente 1, agente 2, agente 3...).
+> Fase é marco, não barreira: a ordem entre tasks vem só do `depends_on`.
 > `type: debug` → tasks são hipóteses falsificáveis. `type: migration` → cada fase ganha condição de entrada + rollback. Ver SKILL.md § Variantes.
 
-| Fase | Entrega | Tasks | Agentes | Em paralelo |
-|---|---|---|---|---|
-| 1 | <resultado demonstrável> | task-01, task-02 | 1 a 4 | <task-01 ∥ task-02, ou "nada"> |
-| 2 | <resultado demonstrável> | task-03 | 5 | nada |
+| Fase | Entrega | Tasks | Agentes |
+|---|---|---|---|
+| 1 | <resultado demonstrável> | task-01, task-02 | 1 a 4 |
+| 2 | <resultado demonstrável> | task-03 | 5 |
+
+**Caminho crítico:** <01 → 03 (2 de 3 tasks); com 5 tasks ou mais e acima da metade, por que não deu para encurtar>
 
 ### Fase 1: <resultado demonstrável, não o nome da camada>
 
 - **pronta quando:** <o que dá para ver funcionando>
 - **entrada:** <só `type: migration`: condição verificável por comando; omitir nos demais>
+- **rollback:** <só `type: migration`: como desfazer esta fase; roda se a `entrada` da próxima falhar>
 
 #### task-01: <verbo + objeto — ação clara>
 
 - **type:** `auto` | `tdd`
 - **size:** `S` | `M` | `L`  <!-- tamanho do trabalho; L provavelmente deveria ser dividida -->
 - **slice:** vertical (toca: <camadas: schema, API, UI, ...>)
-- **depends_on:** [] | [`task-XX`] <(mesmo arquivo), se for esse o motivo>
+- **depends_on:** [] | [`task-XX` (<o que usa dela, ou "mesmo arquivo">)]
+- **resources:** nenhum | `<conta-teste>`, `<porta-3000>` <o que só um agente usa por vez>
 - **ui:** `não` | `sim` — ver em <rota/URL, janela do app desktop, simulador> · abrir com `<comando>`
 - **advisor:** `high` | `xhigh` — <motivo, se xhigh>
 - **rollback:** <OBRIGATÓRIO se toca migration/contrato público/dado de prod/config de deploy — 1 linha de como desfazer; omitir se sem risco>
@@ -137,7 +142,7 @@ brief: ./BRIEF.md         # se aplicável
   - [ ] `<comando de test>` passa
   - [ ] `<algo medível>` igual a `<valor exato>`
   - [ ] <se ui: sim> na tela `<onde>`: <ação> → <resultado observável>
-- **must_pass:** `<comando(s) que devem rodar verde no fim>`
+- **must_pass:** `<só os testes desta task, até 2 min>`
 - **gate:** [ ] nota: —  <!-- preenchido pelo /dev-coding -->
 
 #### task-02: <verbo + objeto>
@@ -146,6 +151,7 @@ brief: ./BRIEF.md         # se aplicável
 - **size:** `M`
 - **slice:** vertical (toca: <camadas>)
 - **depends_on:** []
+- **resources:** nenhum
 - **ui:** `não`
 - **advisor:** `high`
 - **read_first:**
@@ -167,6 +173,13 @@ brief: ./BRIEF.md         # se aplicável
 #### task-03: <verbo + objeto>
 
 <mesmos campos>
+
+---
+
+## Checks
+
+- **broad_checks:** `<todos os must_pass + as pastas que consomem o código alterado>`  <!-- após cada integração, sem segurar a fila -->
+- **final_checks:** `<typecheck> && <lint> && <build>`  <!-- no fim, no commit que vai ser entregue -->
 
 ---
 
@@ -202,19 +215,20 @@ Rodadas no fim por `/dev-coding`. O que falhar é corrigido e verificado de novo
 
 1. **Orquestrador:** a IA da sessão lê este arquivo inteiro e o `CLAUDE.md` do projeto, e executa via `/dev-coding`. Ela despacha, acompanha, integra e confere; não escreve código de produto.
 2. **Executores:** cada `agente N` é um subagente, no mesmo modelo da sessão com esforço **Medium** (ex.: Opus 5.6 Medium, GPT Sol 6.2 Medium, Gemini Neon Medium). Faz só as subtasks dele.
-3. **Ordem:** fase por fase. A fase seguinte só começa quando toda task da anterior passou pelo gate; task bloqueada segura só o que depende dela. Dentro da fase, corre em paralelo o que não tem dependência nem arquivo em comum, até 5 executores ao mesmo tempo.
+3. **Fila contínua:** uma task começa quando suas dependências foram aprovadas e integradas e não há conflito de arquivo com o que está rodando, até 5 executores ao mesmo tempo. Recurso em comum se isola ou entra na trava. Fase é marco: o `pronta quando` roda quando todas as tasks dela passam. Em `type: migration`, a fase seguinte espera a anterior.
 4. **Ronda a cada 15 minutos:** o orquestrador lê `logs/` e confere se cada subagente está vivo, avançando e dentro do plano. Travou ou morreu: substitui.
 5. **Drift:** cada agente mexe nos `files_modified` dele, nunca nos de outro agente, e segue o `contract`. Se a realidade contradiz o plano, ele para e devolve; não improvisa.
 6. **Gate por task:** com todas as subtasks prontas e juntas, um **advisor** novo (mesmo modelo, esforço **High** ou **Extra High**, conforme o campo `advisor`) valida, corrige o que achar e dá a nota. Aprova com **10**. Se em duas tentativas não conseguir arrumar, **9,5** é aceitável, desde que o que sobrou não afete comportamento, segurança, `acceptance` nem uso; o que faltou vai para o relatório final. Abaixo de 9,5 a task fica bloqueada.
-7. **Interface:** em task com `ui: sim`, executor e advisor trabalham olhando a tela real, no navegador ou no próprio app desktop. Sem ver a tela, não há aprovação.
-8. **Sem parada humana:** `## Decisions` está fechada. Marque subtasks, `acceptance` e `gate` conforme avança, e registre no `## Status Log`.
-9. **Fim:** Must-Haves, demo script, simulação de uso e advisor final sobre a feature inteira, tudo na mesma tacada.
+7. **Checagens:** `must_pass` curto na task e no gate; `broad_checks` após cada integração, sem segurar a fila; `final_checks` no fim. Só conta com prova registrada, e não se repete no mesmo código. Nada é entregue com `broad_checks` ou `final_checks` vermelhos.
+8. **Interface:** em task com `ui: sim`, executor e advisor trabalham olhando a tela real, no navegador ou no próprio app desktop. Sem ver a tela, não há aprovação.
+9. **Sem parada humana:** `## Decisions` está fechada. Marque subtasks, `acceptance` e `gate` conforme avança, e registre no `## Status Log`.
+10. **Fim:** Must-Haves, demo script e simulação de uso, tudo na mesma tacada. Com mais de uma task, ou se algo falhou, um advisor final revê a feature inteira.
 
 ---
 
 ## Status Log
 
-Atualizado por `/dev-coding` durante execução. Não preencher antes.
+Atualizado por `/dev-coding` durante execução, uma linha curta por evento; o detalhe fica em `logs/`. Não preencher antes.
 
 - <YYYY-MM-DD HH:MM> — task-01 ✅ nota 10 · advisor high · commit `<hash>` · verificado: <comando>
 - <YYYY-MM-DD HH:MM> — ronda: agente 4 travado em 02.2, substituído
@@ -227,11 +241,5 @@ Atualizado por `/dev-coding` durante execução. Não preencher antes.
 
 - **Contexto vence quantidade.** Melhor 3 linhas de contexto preciso que 30 linhas vagas.
 - **Citações > duplicação.** Se CLAUDE.md já tem a convenção, cite (`ver CLAUDE.md § X`) em vez de copiar.
-- **Critério verificável > prosa.** Cada `acceptance` deve dar pra checar via grep/test/build ou por ação → resultado na tela, sem "achei que ficou bom".
-- **`read_first` é proteção.** Executor não modifica arquivo sem entender o estado atual.
-- **must_pass dá rede de segurança.** Comando que rodaria em CI — se quebra, a task falhou.
-- **Agente único é o padrão.** Só divida a task quando os blocos têm arquivos separados e o `contract` cabe em poucas linhas.
 - **`contract` é a vacina contra drift.** Releia como se você fosse o agente 2, sem ver o que o agente 1 fez: dá para trabalhar só com isso?
-- **Vertical slice preferido.** task-01 = (schema + API + UI + test) de uma fatia da feature, NÃO task-01 = todos os schemas.
-- **`draft` até o Approve.** Salve com `status: draft`; só vire `ready` após aprovação explícita — o Approve é a única parada humana; depois dele, one-shot até o fim.
 - **Decisão boa cabe em 1 linha:** escolha + porquê + alternativa descartada. Se precisa de parágrafo, provavelmente são duas decisões.
