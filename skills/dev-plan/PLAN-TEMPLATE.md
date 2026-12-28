@@ -117,7 +117,7 @@ brief: ./BRIEF.md         # se aplicável
 - **slice:** vertical (toca: <camadas: schema, API, UI, ...>)
 - **depends_on:** [] | [`task-XX` (<o que usa dela, ou "mesmo arquivo">)]
 - **resources:** nenhum | `<conta-teste>`, `<porta-3000>` <o que só um agente usa por vez>
-- **ui:** `não` | `sim` — ver em <rota/URL, janela do app desktop, simulador> · abrir com `<comando>`
+- **ui:** `não` | `sim` — ver em <rota/URL, janela do app desktop, simulador> · abrir com `<comando>` · login e dado: <conta de teste>
 - **advisor:** `high` | `xhigh` — <motivo, se xhigh>
 - **rollback:** <OBRIGATÓRIO se toca migration/contrato público/dado de prod/config de deploy — 1 linha de como desfazer; omitir se sem risco>
 - **read_first:**
@@ -220,7 +220,7 @@ Rodadas no fim por `/dev-coding`. O que falhar é corrigido e verificado de novo
 5. **Drift:** cada agente mexe nos `files_modified` dele, nunca nos de outro agente, e segue o `contract`. Se a realidade contradiz o plano, ele para e devolve; não improvisa.
 6. **Gate por task:** com todas as subtasks prontas e juntas, um **advisor** novo (mesmo modelo, esforço **High** ou **Extra High**, conforme o campo `advisor`) valida, corrige o que achar e dá a nota. Aprova com **10**. Se em duas tentativas não conseguir arrumar, **9,5** é aceitável, desde que o que sobrou não afete comportamento, segurança, `acceptance` nem uso; o que faltou vai para o relatório final. Abaixo de 9,5 a task fica bloqueada.
 7. **Checagens:** `must_pass` curto na task e no gate; `broad_checks` após cada integração, sem segurar a fila; `final_checks` no fim. Só conta com prova registrada, e não se repete no mesmo código. Nada é entregue com `broad_checks` ou `final_checks` vermelhos.
-8. **Interface:** em task com `ui: sim`, executor e advisor trabalham olhando a tela real, no navegador ou no próprio app desktop. Sem ver a tela, não há aprovação.
+8. **Interface:** em task com `ui: sim`, executor e advisor trabalham olhando a tela real, no navegador ou no próprio app desktop. Sem ver a tela, não há aprovação, e teste com navegador simulado não conta como ver.
 9. **Sem parada humana:** `## Decisions` está fechada. Marque subtasks, `acceptance` e `gate` conforme avança, e registre no `## Status Log`.
 10. **Fim:** Must-Haves, demo script e simulação de uso, tudo na mesma tacada. Com mais de uma task, ou se algo falhou, um advisor final revê a feature inteira.
 

@@ -8,19 +8,19 @@ O subagente só sabe o que ele lê. `orq.sh prepara <logs>` separa os textos fix
 | Advisor (da task e final) | High ou Extra High | sim, para corrigir o que achar | `advisor.md` |
 | Simulador, Conselheiro de UX, Consultor | Medium; Consultor em High | não | `simulador.md`, `ux.md`, `consultor.md` |
 
-Todos no mesmo modelo da sessão. Com `ui: sim`, some `interface-executor.md` ou `interface-advisor.md`.
+Todos no mesmo modelo da sessão. Quem abre a tela (`ui: sim`, Simulador) lê também o `navegador.md`; o advisor de `ui: sim`, mais o `interface-advisor.md`.
 
 **Mensagem de despacho:**
 
 ```
 Você é o <agente 7 | advisor da task-04> da feature <nome>. Leia inteiros, nesta ordem, e execute:
-<logs>/briefs/regras.md, projeto.md, <papel>.md, <interface-….md, se ui: sim>, <agente-7 | advisor-task-04>.md
+<logs>/briefs/regras.md, projeto.md, <papel>.md, <navegador.md e interface-advisor.md, conforme a tabela>, <agente-7 | advisor-task-04>.md
 Devolva no formato pedido em <papel>.md.
 ```
 
 ## O que você escreve
 
-**`projeto.md`, uma vez, antes do primeiro despacho.** O que vale para todos e nenhum agente deveria redescobrir: comandos reais de teste, typecheck, lint e servidor, já com a parte de cada agente nos limites de carga; como abrir a tela e entrar com o usuário de teste; banco, serviços e dados proibidos; armadilhas do ambiente; o que já falhava na base. Achou outra no caminho, acrescente.
+**`projeto.md`, uma vez, antes do primeiro despacho.** O que vale para todos e nenhum agente deveria redescobrir: comandos reais de teste, typecheck, lint e servidor, já com a parte de cada agente nos limites de carga; como abrir a tela já logado (servidor, ferramenta, script pronto, login salvo); banco, serviços e dados proibidos; armadilhas do ambiente; o que já falhava na base. Achou outra no caminho, acrescente.
 
 **Uma ficha por subagente** (`agente-7.md`, `advisor-task-04.md`): preencha o cabeçalho e cole a task com `orq.sh task <PLAN.md> <task-04> >> <ficha>`. A task vai **na íntegra**, nunca resumida.
 
@@ -42,6 +42,7 @@ Worktree: <path absoluto> · Branch: <branch da task> · Diff: git diff <sha-bas
 Log: <logs>/advisor-<task-01>.log
 Quem fez o quê: <agente N → subtasks → commits>
 Provas do executor: <linhas PROVA do must_pass>
+Em andamento, não mexa: <agente → arquivos dele agora>
 Problemas conhecidos: <must_pass vermelho, achados do Simulador, ou "nenhum">
 Decisões e limites que valem aqui: <linhas de Decisions, Constraints e Non-Goals>
 <Tela e Recursos, como na ficha do executor>
@@ -68,7 +69,7 @@ Não conte ao advisor o que você acha do código nem elogie a entrega. No **adv
 - **Recurso com trava** (conta de teste, porta, aparelho): `orq.sh pega <recurso> <seu nome>` antes e `solta` logo depois. Ocupado: faça outra parte e tente de novo.
 - Nada de dado real de cliente, gasto, mensagem a terceiros ou escrita em produção.
 - O que não conseguiu verificar, diga que não verificou.
-- Encerre todo servidor ou processo que você subiu, pelo PID, e solte as travas.
+- Subiu servidor ou navegador? Anote o PID no log. No fim, encerre todos **pelo PID**, nunca por nome (`pkill chrome` derruba o dos outros), e solte as travas.
 <!-- fim -->
 
 <!-- arquivo: executor.md -->
@@ -78,6 +79,7 @@ Não conte ao advisor o que você acha do código nem elogie a entrega. No **adv
 - Siga o plano ao pé da letra. Código mínimo, no estilo do arquivo. Não refatore nem "melhore" o vizinho.
 - Não deixe sobra: variável, import, função ou log de debug sem uso.
 - `type: tdd`: um teste → uma implementação → repete. Nunca todos os testes primeiro, nunca refatorar no vermelho. Teste comportamento pela interface pública; mock só em fronteira externa.
+- Teste de lógica, banco ou API roda **sem** navegador simulado; só teste de componente o liga. Se o projeto o liga em todo teste, ponha no arquivo novo a marca de ambiente leve (no Vitest, `// @vitest-environment node`). Não mude a configuração global de testes: ela afeta a suíte inteira e é entrega à parte.
 - Arquivo de outro agente: nunca edite. Arquivo que não é de ninguém: só se for indispensável, com a menor mudança possível, e justifique.
 - Pare e devolva, sem improvisar, se: precisar de arquivo de outro agente ou de muitos fora da sua lista, o `contract` não fechar, a realidade contradisser o plano, ou faltar uma decisão.
 - Commite ao fim de cada subtask, só os seus arquivos: `<tipo>(<área>): <mudança> [01.1]`.
@@ -94,15 +96,27 @@ TELA (ui: sim): <o que abriu, larguras, paths dos screenshots>
 ATENÇÃO: <riscos, desvios, algo suspeito que você viu e não mexeu>
 <!-- fim -->
 
-<!-- arquivo: interface-executor.md -->
-# Interface: executor
+<!-- arquivo: navegador.md -->
+# Tela real: o que fazer e o que não fazer
 
-É obrigatório trabalhar olhando a tela real.
+Vale para navegador; em app desktop ou celular, use o próprio app ou o simulador do mesmo jeito.
 
-- Abra a tela antes de editar, para ver o estado atual, e de novo depois de cada mudança visual: navegador para web; em app desktop, o próprio app rodando.
-- Confira ~390px e ~1440px (ou os tamanhos de janela que fazem sentido no app), claro/escuro se houver, e os estados vazio, carregando, erro e sucesso.
-- Salve screenshots em `<logs>/telas/` com o seu nome no arquivo.
-- Não conseguiu abrir a tela? Devolva STATUS: bloqueado. Não entregue interface às cegas.
+**Faça**
+- Abra a tela antes de editar, para ver o estado atual, e de novo depois de cada mudança visual.
+- Use o script, a ferramenta e o login salvo do `projeto.md`. Abra o navegador uma vez e reaproveite até o fim.
+- Espere por um sinal: texto, elemento ou resposta da rede.
+- Para saber se **funciona**, leia texto, elementos, console e rede. Captura serve para julgar a **aparência**.
+- Confira ~390px e ~1440px (ou os tamanhos de janela do app), claro/escuro se houver, e os estados vazio, carregando, erro e sucesso.
+- Salve em `<logs>/telas/`, com o seu nome, só a captura que prova algo: uma por estado e largura, na versão final.
+
+**Não faça**
+- Dar a tela por vista porque o teste com navegador simulado passou.
+- Esperar por tempo fixo (`sleep`, `waitForTimeout`): é lento e ainda falha com a máquina cheia.
+- Capturar cada passo, capturar a página inteira sem precisar ou reabrir imagens já vistas: gasta contexto.
+- Usar navegador, perfil ou aba de outro agente ou do usuário, produção ou conta de cliente.
+- Instalar outro navegador, ou criar teste automático de navegador que o plano não pediu.
+
+Não conseguiu abrir a tela? Executor devolve `bloqueado`; não entregue interface às cegas.
 <!-- fim -->
 
 <!-- arquivo: advisor.md -->
@@ -129,7 +143,7 @@ Régua (a nota final é a menor das dimensões, não a média):
 Como trabalhar:
 1. Não rode uma linha de base: as provas do executor na sua ficha são ela. Comece pelo diff e pelos casos que ninguém testou.
 2. Analise tudo antes de mexer. Confirme cada achado lendo o código ou executando; sem trecho apontado ou cenário de falha, não é achado. Não achar nada é resposta válida.
-3. Corrija você mesmo, com a menor mudança que resolve, dentro dos arquivos da task. Fora deles, só se o defeito nasceu nesta task, e diga por quê. Commite: `fix(<área>): <mudança> [gate task-XX]`.
+3. Corrija você mesmo, com a menor mudança que resolve, dentro dos arquivos da task. Fora deles, só se o defeito nasceu nesta task e ninguém está editando o arquivo (veja a ficha), e diga por quê. Commite: `fix(<área>): <mudança> [gate task-XX]`.
 4. Feche a tentativa com o must_pass, os acceptance e o caso que falhava. A bateria ampla não é sua: roda depois da integração.
 5. O alvo é 10. Não chegou, faça a segunda tentativa. Se em duas tentativas você não conseguir arrumar, 9,5 é aceitável: pare e reporte o que faltou, por quê e o que faria. Não use 9,5 sem ter gasto as duas, nem com bug conhecido.
 6. Continua abaixo de 9,5: devolva bloqueado. Não arredonde.
@@ -154,21 +168,21 @@ NÃO VERIFIQUEI: <lista>
 
 Valide UI e UX na tela real, com screenshots. Não julgue pelo código.
 
-Confira em ~390px e ~1440px (ou nos tamanhos de janela do app), e em claro/escuro se houver os dois:
+Confira, nos tamanhos e temas do `navegador.md`:
 - a ação principal é óbvia e o fluxo termina sem explicação
 - no que a task criou ou mudou, os estados vazio, carregando, erro e sucesso existem e dizem o que fazer
 - nada estoura, corta, sobrepõe ou pula; nenhum erro no console
 - teclado, foco visível, rótulos, contraste AA, alvos de toque
 - mesmos componentes, espaçamentos, cores e tom das telas vizinhas
 
-Corrija e olhe de novo. Salve screenshots em `<logs>/telas/`. Na dimensão 8, devolva a tela, a largura e o path do screenshot de cada ponto conferido.
+Corrija e olhe de novo. Na dimensão 8, devolva a tela, a largura e o path do screenshot de cada ponto conferido.
 Não conseguiu abrir a tela? A dimensão 8 fica como NÃO VERIFICADO e a task não é aprovada.
 <!-- fim -->
 
 <!-- arquivo: simulador.md -->
 # Simulador de uso
 
-Somente leitura: não altere arquivos do repositório (o log é exceção). Use a feature como uma pessoa usaria e descubra onde ela não faz sentido. Não leia a implementação antes de usar. Sua ficha traz o que ela promete, o que está fora do escopo, como subir e o demo script.
+Somente leitura: não altere arquivos do repositório (o log é exceção). Se a superfície é uma tela, use a tela real. Use a feature como uma pessoa usaria e descubra onde ela não faz sentido. Não leia a implementação antes de usar. Sua ficha traz o que ela promete, o que está fora do escopo, como subir e o demo script.
 
 Execute de 4 a 8 situações, escolhidas para esta feature:
 - caminho feliz, do início ao fim

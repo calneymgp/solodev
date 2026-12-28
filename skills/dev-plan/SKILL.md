@@ -20,8 +20,10 @@ Esta skill produz `.plans/<feature>/PLAN.md`, um documento auto-suficiente. Uma 
 | **Advisor** | Subagente do gate. Mesmo modelo, esforço **High** ou **Extra High**. Valida a task pronta, corrige o que achar e dá a nota. |
 | **Ronda** | A cada 15 minutos, quem orquestra lê os logs e confere se cada subagente está vivo e no trilho. |
 | **Drift** | Agente fazendo algo diferente do plano: outro arquivo, outro contrato, escopo a mais. |
-| **Prova** | Registro de uma checagem: commit, árvore, comando, código de saída e arquivo com a saída. Vale enquanto o código for o mesmo; mexer só no PLAN.md não a invalida. |
-| **Verde** | Nenhuma falha além das que a base já tinha antes da feature. Compare a lista de falhas, não só o código de saída. |
+| **Prova** | Registro de uma checagem: commit, árvore, comando, código de saída e arquivo com a saída. Vale enquanto o código for o mesmo; mexer só na pasta do plano, em `.plans/`, não a invalida. |
+| **Verde** | Todos os comandos da linha rodaram e nenhuma falha é nova em relação à base. Compare a lista de falhas, não só o código de saída. |
+| **Navegador simulado** | jsdom, happy-dom: imitação de página dentro do teste, sem desenhar nada. Serve para teste de componente. **Não conta como ver a tela.** |
+| **Tela real** | Navegador de verdade, app desktop ou simulador de celular, com o produto rodando. É o que `ui: sim` exige. |
 
 ## Princípios não-negociáveis
 
@@ -51,7 +53,7 @@ Em ordem:
 3. **Read** glossário/schema/CONTEXT do projeto se aplicável
 4. Se não houver BRIEF, faça grilling rápido (3-5 perguntas críticas) — modo `/dev-brainstorm` condensado
 
-Antes de explorar, **mapeie as decisões materiais**: quais escolhas (lib, API, approach, contrato, estratégia de migração) este plano precisa fechar? Só essas entram em `## Decisions` / `## Discovery`. Todo o resto é padrão do projeto — não documente o óbvio.
+Antes de explorar, **mapeie as decisões materiais**: quais escolhas (lib, API, approach, contrato, estratégia de migração) este plano precisa fechar? Só essas entram em `## Decisions` / `## Discovery`. Todo o resto é padrão do projeto ou já está no CLAUDE.md: não documente.
 
 ### 2. Explore o codebase (read-only)
 
@@ -91,15 +93,27 @@ Se há decisão pendente sobre lib / API / approach que o BRIEF não fechou, ati
 **Subtasks:** passo concreto, com valores e nomes exatos, e os próprios `files_modified`, com path por extenso e arquivo por arquivo. O ID carrega a task: `01.3` é a terceira subtask da `task-01`.
 
 **Campos da task:**
+- **read_first:** o que ler antes de editar, com o porquê. Sem isso, o executor muda arquivo sem conhecer o estado atual.
 - **type:** `auto` (executor faz fim a fim) ou `tdd` (vale red-green-refactor; heurística: dá pra escrever `expect(fn(in)).toBe(out)` antes de `fn`?). Numa task `tdd` com tela, o ciclo vale para a lógica; a parte visual se confere na tela. Não existe tipo checkpoint.
 - **size:** `S` (minutos) | `M` (até ~1h) | `L` (1 sessão; provavelmente deve ser dividida). É o tamanho do trabalho, não o esforço do modelo.
-- **ui:** `sim` se toca tela, componente, estilo ou texto visível. Com `sim`, diga **onde ver** (rota, URL, janela do app desktop, simulador) e **como abrir**. Isso obriga executor e advisor a trabalhar olhando a tela real.
+- **ui:** `sim` se toca tela, componente, estilo ou texto visível. Com `sim`, diga **onde ver** (rota, URL, janela do app desktop, simulador), **como abrir** e com que login e dado. Isso obriga executor e advisor a trabalhar olhando a tela real.
 - **resources:** o que a task usa e só um agente por vez pode usar: `conta-teste`, `porta-3000`, banco, aparelho, serviço externo. Sem nada: `nenhum`. Prefira isolar (porta por worktree, conta por agente); não dando, declare, e o `/dev-coding` põe em fila só a etapa que usa. Recurso em comum não é motivo de `depends_on`.
 - **must_pass:** curto e só da task, com meta de **até 2 minutos**: testes do que ela muda e de quem consome isso diretamente, mais o typecheck se couber. Liste arquivos ou pastas pequenas, nunca a pasta-mãe. Não coube, justifique na linha. O alcance largo é do `broad_checks`.
 - **advisor:** `xhigh` só quando um erro causa dano difícil de desfazer: migration ou dado de produção, autenticação ou permissão, dinheiro, envio a terceiros sem revisão humana. Nos demais, `high`. Se mais da metade ficou `xhigh`, reveja uma por uma.
 - **rollback:** OBRIGATÓRIO para task que toca migration, contrato público, dado de produção ou config de deploy. 1 linha: como desfazer. Sem risco: omitir o campo.
 
-> Teste visual não é task separada nem parada humana: faz parte do trabalho do agente e do gate do advisor.
+**Navegador, no plano:** abrir navegador é caro, então cada checagem usa o mais leve que prova o que precisa.
+
+| O que se quer provar | Navegador | Onde entra |
+|---|---|---|
+| Lógica, banco, API | nenhum | `must_pass` |
+| Componente: botão, formulário, modal | simulado | `must_pass` |
+| Aparência e fluxo de uma tela | tela real | `acceptance`, como ação → resultado |
+| Feature de ponta a ponta | tela real | Demo Script |
+
+- **Não** ponha navegador de verdade em `must_pass` nem em `broad_checks`. Teste automático de navegador que o projeto já exige vai em `final_checks`; suíte nova, só se o usuário pediu.
+- **Não** marque `ui: sim` em task que não muda o que se vê, nem crie task só para "testar no navegador": isso é trabalho do agente e do gate.
+- O projeto liga o navegador simulado em todo teste? Escreva em `## Constraints` que teste novo de lógica declara ambiente leve. Mudar esse padrão é entrega à parte, não entra na feature.
 
 ### 5. Distribua os agentes (é aqui que se evita drift)
 
@@ -129,7 +143,7 @@ Regras que valem sempre:
 Em todos os campos de checagem, junte comandos com `&&`: a linha tem de rodar como está escrita.
 
 **Must-Haves (goal-backward):** o que precisa ser VERDADE quando tudo acabar. 3 categorias enxutas (verificadas no fim da mesma tacada — se alguma falhar, o `/dev-coding` corrige e continua, sem pedir permissão):
-- **Truths:** behaviors observáveis (ex.: *"user consegue criar X via UI"*)
+- **Truths:** 3 a 5 behaviors observáveis, não 20 (ex.: *"user consegue criar X via UI"*)
 - **Artifacts:** arquivos que devem existir com substância real (ex.: `src/foo/bar.ts` > 30 linhas, exporta `[X, Y]`)
 - **Key Links:** conexões críticas via regex (ex.: `src/api/route.ts` faz `fetch('/api/x')` — regex `fetch\(['"]/api/x`)
 
@@ -151,7 +165,7 @@ Use [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md) como esqueleto. A seção `## Execution
 
 Antes de apresentar, rode `python3 <pasta desta skill>/scripts/confere.py <PLAN.md>`. Ele acha arquivo ou recurso disputado entre tasks e agentes que correm juntos, subtask sem dono, campo faltando e o caminho crítico. ERRO se corrige; aviso se corrige ou se justifica. Depois **releia o arquivo salvo** e cheque o que o script não vê:
 - As tasks cobrem os Goals? Cada `acceptance` é verificável? `## Decisions` tem alternativa descartada?
-- Task com 2 ou mais agentes tem `contract`? Task com interface diz onde ver e como abrir, e o agente da tela não corre antes de quem cria o dado?
+- Task com 2 ou mais agentes tem `contract`? Task com interface diz onde ver, como abrir e com que login, e o agente da tela não corre antes de quem cria o dado?
 - Todo código, mock ou dado que uma task consome tem a produtora no `depends_on`? Algum texto do plano contradiz o `depends_on`?
 - Algum `must_pass` roda pasta inteira? O `broad_checks` cobre quem consome o código alterado?
 - Task de risco tem `rollback`, e cada `xhigh` tem motivo?
@@ -204,15 +218,6 @@ Mau critério de aceite:
 - ❌ "Está bem implementado"
 - ❌ "Sem regressão"
 - ❌ "User pode usar a feature"
-
-## Anti-padrões
-
-- ❌ **Reflexive chaining** (task-03 com `depends_on: [task-02]` só porque vem depois)
-- ❌ **Pasta-mãe como `must_pass`** (roda várias vezes por task e vira a maior parte do tempo do plano)
-- ❌ **Sem `read_first`** (executor modifica arquivo sem ler estado atual)
-- ❌ **Fase de enfeite** (fase que não termina em nada demonstrável, ou três fases onde cabia uma)
-- ❌ **Documentar coisa que CLAUDE.md já documenta** (DRY com o repo)
-- ❌ **Must-Haves de mais** (3-5 truths, não 20 — caso contrário não testamos no fim)
 
 ## Plan Mode interaction
 

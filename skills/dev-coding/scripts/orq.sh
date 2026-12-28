@@ -4,6 +4,7 @@
 #   task <PLAN.md> <task-01>           recorta a task do plano
 #   prova <nome> [--pesada] [--de-novo] -- <comando>   roda na worktree atual e grava o registro
 #   pega <recurso> <dono> · solta <recurso> <dono|--forca> · solta --todas   trava de recurso único
+#   solta pesada.1 --forca             encerra o comando travado que segura a fila pesada
 #   ronda [worktree...]                último sinal de cada agente, worktrees e travas
 #   tempo                              tempo somado por prova
 # Depois do prepara, use sempre a cópia em <logs>/orq.sh: a execução não muda se a skill for atualizada.
@@ -28,14 +29,14 @@ prepara(){
   if git -C "$d" rev-parse --git-dir >/dev/null 2>&1 && ! git -C "$d" check-ignore -q "$d/orq.sh"; then
     ( cd "$d" && x="$(git rev-parse --git-path info/exclude)" && mkdir -p "$(dirname "$x")" && echo "/$(git rev-parse --show-prefix)" >> "$x" )
   fi
-  # Pasta do plano, relativa ao repo: marcar [x] no PLAN.md não pode invalidar prova de código.
-  ( cd "$d/.." && git rev-parse --show-prefix 2>/dev/null ) > "$d/.plano"
+  # Marcar [x] no PLAN.md não pode invalidar prova de código. Só vale em .plans/: noutra pasta pode haver código junto.
+  ( cd "$d/.." && git rev-parse --show-prefix 2>/dev/null ) | grep -E '(^|/)\.plans/.' > "$d/.plano"
   echo "$d"; ls "$d/briefs"
 }
 
 task(){
   [ $# -eq 2 ] || die "uso: task <PLAN.md> <task-01>"
-  awk -v t="$2" '/^#+ /||/^---$/{on=($1=="####" && ($2==t || $2==t":"))} on{print; n=1} END{exit !n}' "$1" || die "$2 não está em $1"
+  awk -v t="$2" '/^[ \t]*(```|~~~)/{c=!c} !c && (/^##?#?#? /||/^---$/){on=($1=="####" && ($2==t || $2==t":"))} on{print; n=1} END{exit !n}' "$1" || die "$2 não está em $1"
 }
 
 # Vaga pesada: diretório com batimento. Sem batimento há mais de MORTA segundos, o dono morreu.
@@ -105,10 +106,20 @@ prova(){
 
 pega(){
   em_logs; [ $# -eq 2 ] || die "uso: pega <recurso> <dono>"; nome_ok "$1"; mkdir -p "$TRAVAS"
+  case "$1" in pesada.*) die "a fila pesada é automática: use prova --pesada";; esac
   local d="$TRAVAS/recurso.$1" eu="$2 ($LOGS)"
   if mkdir "$d" 2>/dev/null; then echo "$eu" > "$d/dono"; echo "é seu: $1"; return 0; fi
   [ "$(cat "$d/dono" 2>/dev/null)" = "$eu" ] && { echo "já era seu: $1"; return 0; }
   echo "ocupado: $1, com $(cat "$d/dono" 2>/dev/null) há $(( $(idade "$d") / 60 )) min. Faça outra parte e tente depois."; return 75
+}
+# Encerra o comando, não a vaga: quem apaga a pasta é o dono ou o batimento, quando o comando morrer.
+solta_pesada(){
+  local d="$TRAVAS/$1" g i=0; [ "$2" = --forca ] || die "a vaga abre sozinha; --forca encerra o comando que está nela"
+  [ -d "$d" ] || { echo "já estava livre: $1"; return 0; }
+  g="$(cat "$d/filho" 2>/dev/null)"; case "$g" in ''|*[!0-9]*) die "$1 ainda não tem comando; tente de novo em instantes";; esac
+  echo "encerrando: $(cat "$d/dono")"; kill -TERM -- "-$g" 2>/dev/null
+  while kill -0 -- "-$g" 2>/dev/null; do i=$((i+1)); [ "$i" -lt 10 ] || { kill -KILL -- "-$g" 2>/dev/null; break; }; sleep 1; done
+  echo "encerrado; a vaga abre em até ${ORQ_BATE:-20} s"
 }
 solta(){
   em_logs; local d
@@ -116,6 +127,7 @@ solta(){
     for d in "$TRAVAS"/recurso.*; do case "$(cat "$d/dono" 2>/dev/null)" in *"($LOGS)") rm -rf "$d"; echo "livre: ${d##*/recurso.}";; esac; done; return 0
   fi
   [ $# -eq 2 ] || die "uso: solta <recurso> <dono|--forca> | solta --todas"; nome_ok "$1"
+  case "$1" in pesada.*) solta_pesada "$@"; return;; esac
   d="$TRAVAS/recurso.$1"; [ -d "$d" ] || { echo "já estava livre: $1"; return 0; }
   [ "$2" = --forca ] || [ "$(cat "$d/dono" 2>/dev/null)" = "$2 ($LOGS)" ] || die "$1 é de $(cat "$d/dono")"
   rm -rf "$d"; echo "livre: $1"
@@ -135,7 +147,7 @@ EOF
   done
   echo "== travas (máquina)"; for f in "$TRAVAS"/pesada.* "$TRAVAS"/recurso.*; do
     [ -f "$f/dono" ] || continue
-    x=""; case "$f" in */recurso.*) x=" · há $(( $(idade "$f")/60 )) min";; esac
+    x=" · há $(( $(idade "$f/dono")/60 )) min"
     f="${f%/}"; echo "$(basename "$f" | sed 's/^recurso\./recurso: /') · $(cat "$f/dono")$x"
   done
   echo "== última saída de prova"; f="$(ls -t "$LOGS"/provas/*.txt 2>/dev/null | head -1)"; [ -z "$f" ] || echo "$(( $(idade "$f")/60 )) min  $f"
@@ -145,4 +157,4 @@ tempo(){ em_logs; [ -f "$LOGS/provas/registro.tsv" ] || die "nenhuma prova ainda
   awk -F'\t' '{n[$2]++; d[$2]+=$7; q[$2]+=$8; f[$2]+=($6!=0); D+=$7; Q+=$8} END{for(k in n) printf "%6.1f min  fila %5.1f  %3dx  vermelhas %d  %s\n",d[k]/60,q[k]/60,n[k],f[k],k; printf "%6.1f min  fila %5.1f  TOTAL\n",D/60,Q/60}' "$LOGS/provas/registro.tsv" | sort -rn; }
 
 c="${1:-}"; [ $# -eq 0 ] || shift
-case "$c" in prepara|task|prova|pega|solta|ronda|tempo) "$c" "$@";; *) sed -n '2,10p' "$0"; exit 2;; esac
+case "$c" in prepara|task|prova|pega|solta|ronda|tempo) "$c" "$@";; *) sed -n '2,11p' "$0"; exit 2;; esac

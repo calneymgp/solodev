@@ -120,7 +120,7 @@ Takes the `PLAN.md` and runs it to the end as a **continuous queue**: a task sta
 - **Executors** run on your session's model at **medium** effort, in parallel only when their files don't overlap.
 - **Every 15 minutes** the orchestrator does a round: reads each agent's log and worktree, replaces the ones that are stuck or dead, and stops drift while it's small.
 - **Every finished task** goes to an **advisor**: same model, **high or extra-high** effort, fresh context. It hunts silent bugs, code errors, messy functions, unused code and bad merges between subtasks, **fixes what it finds**, and scores the task. The target is 10; 9.5 is accepted after two attempts and shows up in the final report; below that the task is blocked.
-- **UI work** is built and approved looking at the real screen, in the browser or in the desktop app itself.
+- **UI work** is built and approved looking at the real screen, in the browser or in the desktop app itself. A test passing in a simulated browser (jsdom) never counts as seeing it, and tasks without UI never open a browser.
 - **"It passed" is not proof; a record is.** Checks run through `scripts/orq.sh`, which stores commit, tree, command, exit code and output. The same check never runs twice on the same code.
 - **The wide test run never holds the queue.** It runs in the background after each merge, in its own worktree. Red blocks dependents and delivery, not independent work.
 

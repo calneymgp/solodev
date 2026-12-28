@@ -4,6 +4,7 @@ donos, campos e caminho crítico. Só lê. Sai com 1 se achar ERRO."""
 import itertools, posixpath, re, sys
 
 txt = open(sys.argv[1], encoding="utf-8").read()
+txt = re.sub(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", "", txt, flags=re.M | re.S)   # título dentro de cerca de código não é título
 migracao = re.search(r"^type:\s*migration\b", txt, re.M)
 erros, avisos, sem_rec, cruzam = [], [], [], []
 
@@ -38,10 +39,10 @@ def pastas(a, b):
     return sorted({min(x, y, key=len) for x in a for y in b if x != y and
                    any(p == q or p.startswith(q + "/") for p, q in ((raiz(x), raiz(y)), (raiz(y), raiz(x))))})
 
-T, dono_agente, fases = {}, {}, []
+T, dono_agente, fases, marco = {}, {}, [], []
 partes = re.split(r"^(#{2,4} .*)$", txt, flags=re.M)
 for tit, corpo in zip(partes[1::2], partes[2::2]):
-    if re.match(r"### (Fase|Phase) ", tit): fases.append([]); continue
+    if re.match(r"### (Fase|Phase) ", tit): fases.append([]); marco.append((tit[4:].split(":")[0], corpo)); continue
     m = re.match(r"#### (task-\d+)", tit)
     if not m: continue
     t, subs = m.group(1), {}
@@ -68,7 +69,7 @@ for tit, corpo in zip(partes[1::2], partes[2::2]):
     elif not rec and not re.match(r"`?nenhum", r): avisos.append(f"{t}: escreva cada item de `resources` entre crases")
     espera = {}
     for a, l in re.findall(r"^\s*- `agente (\d+)`(.*)$", campo(corpo, "agents") or "", re.M):
-        e = re.search(r"espera ([^·;]*)", l); espera[a] = set(re.findall(r"\d+", re.sub(r"task-\d+", "", e.group(1)))) if e else set()
+        e = re.search(r"espera ([^·;]*)", l); espera[a] = set(re.findall(r"\d+", re.sub(r"task-\d+|\d+\.\d+", "", e.group(1)))) if e else set()
         if re.search(r"task-\d+", l): cruzam.append(t)
     meus = {a for a, _ in subs.values() if a}
     for a, es in espera.items():
@@ -87,6 +88,9 @@ for t, v in T.items():
     for d in sorted(v["deps"] - T.keys()): erros.append(f"{t} depende de {d}, que não existe")
     v["deps"] &= T.keys()
 if migracao:   # só aqui a fase é barreira
+    for i, (nome, corpo) in enumerate(marco):
+        for c in ("entrada", "rollback") if i else ("rollback",):
+            if fases[i] and not campo(corpo, c): erros.append(f"{nome} sem `{c}` (obrigatório em migration)")
     for antes_, depois in zip(fases, fases[1:]):
         for t in depois: T[t]["deps"] |= set(antes_)
 try: antes = {t: fecho(t, lambda n: T[n]["deps"]) for t in T}

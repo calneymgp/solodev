@@ -20,17 +20,18 @@ O ritmo é **fila contínua**: terminou um agente, trate na hora e despache tudo
 | **Advisor** | Subagente do gate. Mesmo modelo, esforço **High** ou **Extra High**. Valida a task pronta, corrige o que achar e dá a nota. |
 | **Ronda** | A cada 15 minutos, quem orquestra lê os logs e confere se cada subagente está vivo e no trilho. |
 | **Drift** | Agente fazendo algo diferente do plano: outro arquivo, outro contrato, escopo a mais. |
-| **Prova** | Registro de uma checagem: commit, árvore, comando, código de saída e arquivo com a saída. Vale enquanto o código for o mesmo; mexer só no PLAN.md não a invalida. |
-| **Verde** | Nenhuma falha além das que a base já tinha antes da feature. Compare a lista de falhas, não só o código de saída. |
+| **Prova** | Registro de uma checagem: commit, árvore, comando, código de saída e arquivo com a saída. Vale enquanto o código for o mesmo; mexer só na pasta do plano, em `.plans/`, não a invalida. |
+| **Verde** | Todos os comandos da linha rodaram e nenhuma falha é nova em relação à base. Compare a lista de falhas, não só o código de saída. |
+| **Navegador simulado** | jsdom, happy-dom: imitação de página dentro do teste, sem desenhar nada. Serve para teste de componente. **Não conta como ver a tela.** |
+| **Tela real** | Navegador de verdade, app desktop ou simulador de celular, com o produto rodando. É o que `ui: sim` exige. |
 
 ## Regras do orquestrador
 
 1. **Não escreve código de produto.** Você edita o PLAN.md, integra branches e resolve conflito mecânico. O resto é de um subagente. Motivo: seu contexto precisa durar até a última task.
 2. **Relato não é prova; registro é.** Subagente que diz "passou" ou "nota 10" não fecha task. Toda checagem roda por `orq.sh prova`, sua ou deles. Você confere o registro e o diff, inclusive o do advisor. Registro que falta ou de árvore suja se resolve rodando a prova, não discutindo; no mesmo código, não se repete.
 3. **Só você escreve no PLAN.md, numa cópia só.** Plano ignorado pelo git: vale o arquivo original, pelo path absoluto, porque ele não existe nas outras worktrees. Nos demais casos vale a cópia da worktree da feature; se ele ainda não foi commitado, leve-o para lá como primeiro commit da branch.
-4. **Um dono por arquivo.** Dois subagentes nunca editam o mesmo arquivo ao mesmo tempo.
-5. **Siga a divisão do plano.** Agente, subtask e contrato já foram decididos lá. Releia a task antes de cada despacho, e o plano inteiro se o seu contexto foi resumido.
-6. **Sem paradas no meio.** Só pare pelos motivos de [Quando parar](#quando-parar).
+4. **Siga a divisão do plano.** Agente, subtask e contrato já foram decididos lá. Releia a task antes de cada despacho, e o plano inteiro se o seu contexto foi resumido.
+5. **Sem paradas no meio.** Só pare pelos motivos de [Quando parar](#quando-parar).
 
 ## 0. Preparar
 
@@ -44,7 +45,7 @@ O ritmo é **fila contínua**: terminou um agente, trate na hora e despache tudo
 4. **Confira o plano contra o código.**
    - Rode `python3 <pasta da skill dev-plan>/scripts/confere.py <PLAN.md>`. Arquivo dividido por quem correria junto: acrescente o `depends_on` que faltava e registre em `## Decisions`. Procure também o que o script não vê: task que usa código, mock ou dado de outra sem declarar.
    - Os paths de `read_first` e os marcados `(modify)` existem?
-   - Rode o `broad_checks` na base, em segundo plano, na worktree da ampla (passo 5), sem segurar o despacho. O que já falha vai para o Status Log: é a lista que define o que é verde.
+   - Rode o `broad_checks` na base, em segundo plano, na worktree da ampla (passo 5), sem segurar o despacho e sem os testes que a feature ainda vai criar. O que já falha vai para o Status Log e para o `projeto.md`: é a lista que define o que é verde. Linha com `&&` para no primeiro erro: se um comando falha, rode cada um dos seguintes como prova separada. O que não rodou não é verde. Vermelho em `final_checks` com cara de antigo se confirma no commit da base antes de ser aceito.
    - Há task com `ui: sim`? Abra a superfície agora (navegador, app desktop, simulador). Não há como ver a tela neste ambiente? Avise já e execute só o que não depende dessas tasks; se não sobra nada, pare e pergunte antes de gastar agentes.
 5. Ponha `status: in-progress` no plano e mostre:
 
@@ -53,7 +54,7 @@ PLAN: <feature> — [████░░░░░░] 3/8 tasks ✅ · caminho cr
 Rodando: task-04 (agentes 6 e 7) ∥ task-05 (gate) · Na fila: task-06 (UI, agentes 9 a 11), espera a 04
 ```
 
-Depois execute, sem esperar resposta. Para **retomar** em sessão nova, o `## Status Log`, os `[x]`, as linhas `gate`, os logs e o `git log` da branch dizem onde parou. Agente de sessão morta está morto: solte as travas (`orq.sh solta --todas`) e veja o que ele deixou na worktree antes de relançar.
+Depois execute, sem esperar resposta. Para **retomar** em sessão nova, o `## Status Log`, os `[x]`, as linhas `gate`, os logs e o `git log` da branch dizem onde parou. Plano versionado: valem o plano e os logs da worktree da feature (`git worktree list`), não os da raiz. Agente pode ter sobrevivido à sessão (no T3 Code, cada um é outra thread): rode a `ronda` e veja os delegados antes de concluir que morreu. Só então solte as travas (`orq.sh solta --todas`, se morreram todos), veja o que ficou na worktree e relance.
 
 ## 1. Fila e despacho
 
@@ -98,7 +99,13 @@ Worktree nova não traz `.env`, dependências nem cache. Prepare antes de despac
 
 **Brief:** escreva a ficha do agente em `<logs>/briefs/` e mande só a mensagem curta do [BRIEFS.md](BRIEFS.md). O subagente não herda esta conversa: o que não estiver nesses arquivos, ele não sabe.
 
-**Interface** (`ui: sim`): o executor desenvolve olhando a tela real, no navegador ou no próprio app desktop, com porta própria. Se o plano deixou a direção visual em aberto, peça antes um parecer curto ao **Conselheiro de UX** e inclua-o na ficha.
+**Interface** (`ui: sim`): o executor desenvolve olhando a tela real, com porta própria. Se o plano deixou a direção visual em aberto, peça antes um parecer curto ao **Conselheiro de UX** e inclua-o na ficha.
+
+**Navegador:**
+- **Quem abre:** executor e advisor de `ui: sim`, Simulador e smoke test. Em `ui: não`, ninguém. Você, só para deixar pronto e no smoke test; no resto, confira pela captura que prova o ponto.
+- **Deixe pronto uma vez**, antes do primeiro despacho com tela, e escreva no `projeto.md`: comando do servidor, ferramenta de navegador, um script curto que abre a tela já logado e o login salvo, os dois em `<logs>/`, que fica fora do git. Sem isso, cada agente reinventa o seu.
+- **Um navegador por agente.** Se a ferramenta é uma janela só para a sessão inteira, ela é recurso com trava.
+- **Não** ponha navegador de verdade em `must_pass` nem em `broad_checks`, e não aceite teste com navegador simulado como prova de tela.
 
 ## 2. Ronda de 15 minutos
 
@@ -114,7 +121,7 @@ Enquanto houver subagente rodando, faça uma ronda a cada **15 minutos**: `orq.s
 | Encerrou sem devolver, com erro ou limite de uso | morto | substituir |
 | Arquivo de outro agente alterado, contrato alterado, escopo a mais | drift | interromper já: quem mexeu desfaz e volta ao plano, sem esperar o gate |
 
-**Substituir:** antes, encerre o antigo e solte as travas dele (`orq.sh solta <recurso> --forca`). Confira o que ele deixou (commits e sobra não commitada) e lance outro com o mesmo nome e ficha, mais "já está pronto até `01.2`; continue daí". Travou duas vezes no mesmo ponto: o problema é a subtask. Trate como drift ou bloqueio.
+**Substituir:** antes, encerre o antigo e o que ele deixou aberto (servidor e navegador, pelo PID que está no log), e solte as travas dele (`orq.sh solta <recurso> --forca`; na fila pesada, `solta pesada.1 --forca` encerra o comando travado). Confira o que ele deixou (commits e sobra não commitada) e lance outro com o mesmo nome e ficha, mais "já está pronto até `01.2`; continue daí". Travou duas vezes no mesmo ponto: o problema é a subtask. Trate como drift ou bloqueio.
 
 Registre a ronda em 1 linha para o usuário e, no Status Log, só o que saiu do normal:
 
@@ -159,7 +166,7 @@ Task aprovada se integra na hora, sem esperar o gate das outras:
 
 1. Merge na branch da feature. Marque `acceptance` e `gate: [x] nota: <a que saiu>`, e registre no `## Status Log`, em uma linha curta: hora, task, nota, commit, sobra. O detalhe fica nos logs.
 2. **Recalcule a fila e despache** quem ela liberou, antes de qualquer teste longo.
-3. Dispare o `broad_checks` em segundo plano, com `--pesada`, numa worktree só para isso e parada naquele commit (`git worktree add --detach`). Nunca onde alguém está editando. Entrou outra task enquanto ele rodava? Deixe terminar e rode uma vez no commit mais novo, que cobre as duas. Entrou a última task? Pule: a ampla do passo 6 cobre.
+3. Dispare o `broad_checks` em segundo plano, com `--pesada`, numa worktree só para isso e parada naquele commit (`git worktree add --detach`). Nunca onde alguém está editando. Deixe fora os testes de task ainda não integrada: um path que não existe pode derrubar a linha inteira. Entrou outra task enquanto ele rodava? Deixe terminar e rode uma vez no commit mais novo, que cobre as duas. Entrou a última task? Pule: a ampla do passo 6 cobre.
 4. Remova worktrees e branches que **você** criou para a task só depois da ampla verde. Sobra não commitada: olhe antes de apagar.
 
 **Ampla vermelha:** é bug entre tasks, ou algo que o `must_pass` curto não cobria. Rode só os testes que falharam no commit anterior para achar a task culpada. O advisor dela ganha **uma tentativa extra**, na worktree da task atualizada com a feature, podendo mexer nos arquivos das envolvidas; o que outro agente está editando espera ele entregar, ou o conserto passa para ele. Em plano em série, conserte assim que o agente atual entregar, antes do próximo despacho. Até ficar verde, a fase não fecha, nada que dependa da culpada é despachado e nada é entregue; o resto da fila segue. Dependente que já estava rodando continua e recebe o conserto por merge. Não resolveu: se nenhum dependente começou, reverta o merge e bloqueie a task; senão, conserte para a frente com um executor novo.
@@ -190,7 +197,7 @@ Ninguém usa dado real de cliente, gasta crédito, envia mensagem ou escreve em 
 - **Entregue pelo caminho do projeto:** o comando, a skill ou a regra que o `CLAUDE.md`/`AGENTS.md` dele indica. Passe adiante as provas: o que já foi provado neste mesmo código não precisa ser refeito. Sem caminho definido, abra você a PR. Não publique antes uma branch nova: alguns fluxos rebaseiam e recusam branch já publicada.
 - **Merge na principal e deploy** só se o usuário pediu ou o plano aprovado diz isso. Se o comando de entrega já faz merge e não há autorização, pare antes dele e ofereça.
 - Task bloqueada, checagem ou Must-Have vermelho, `BLOQUEIA` do Simulador em aberto ou advisor final abaixo de 9,5: nada de merge, nem comando de entrega que faça merge. Abra a PR só como rascunho e entregue o relatório.
-- Ponha `status: done` no plano quando a PR estiver aberta sem pendência, e solte as travas (`orq.sh solta --todas`).
+- Sem pendência, ponha `status: done`; plano versionado vai commitado, com o Status Log, antes de abrir a PR. No fim, solte as travas (`orq.sh solta --todas`) e feche os servidores e navegadores que a execução abriu.
 
 ```
 <feature> — 3/3 fases · 8/8 tasks · PR #N (ou branch pronta)

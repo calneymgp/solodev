@@ -14,7 +14,7 @@ novo(){
 
 t_prova(){
 ok "$(git status --porcelain)" "" "logs ficam fora do commit"
-for x in regras executor advisor interface-executor interface-advisor simulador ux consultor; do [ -s "$L/briefs/$x.md" ] || { echo "  FALHOU  brief $x vazio"; F=1; }; done
+for x in regras executor advisor navegador interface-advisor simulador ux consultor; do [ -s "$L/briefs/$x.md" ] || { echo "  FALHOU  brief $x vazio"; F=1; }; done
 ok "$(grep -c '<logs>' "$L/briefs/regras.md")$(grep -c "$L/orq.sh" "$L/briefs/regras.md")" "01" "briefs saem com o path real"
 s="$($O prova curta -- 'echo oi | cat')"; ok $? 0 "prova verde"; tem "$s" "(limpa)" "árvore limpa registrada"
 tem "$($O prova curta -- 'echo oi | cat')" "JÁ PROVADA" "mesma árvore não repete"
@@ -33,8 +33,12 @@ t_versionado(){
 # plano versionado: marcar [x] não invalida a prova do código
 git init -q "$D/v"; ( cd "$D/v" || exit; git config user.email t@t; git config user.name t; mkdir -p .plans/x; echo p > .plans/x/PLAN.md; echo a > a; git add -A; git commit -qm a
   bash "$R/skills/dev-coding/scripts/orq.sh" prepara .plans/x/logs >/dev/null; V="bash $D/v/.plans/x/logs/orq.sh"; $V prova t -- 'test -f a' >/dev/null
-  echo x >> .plans/x/PLAN.md; $V prova t -- 'test -f a' | head -1; git commit -qam plano; $V prova t -- 'test -f a' | head -1; echo b > a; git commit -qam cod; $V prova t -- 'test -f a' | head -1 ) > "$D/o"
+  echo x >> .plans/x/PLAN.md; $V prova t -- 'test -f a' | sed -n 1p; git commit -qam plano; $V prova t -- 'test -f a' | sed -n 1p; echo b > a; git commit -qam cod; $V prova t -- 'test -f a' | sed -n 1p ) > "$D/o"
 ok "$(grep -c 'JÁ PROVADA' "$D/o")$(tail -n 1 "$D/o" | grep -c '(limpa)')" 21 "editar o PLAN.md não invalida, mudar código invalida"
+# plano solto ao lado do código: mudar o código ali tem de invalidar
+mkdir -p "$D/v/app"; ( cd "$D/v" || exit; echo p > app/PLAN.md; echo a > app/cod; git add app; git commit -qm app; bash "$R/skills/dev-coding/scripts/orq.sh" prepara app/logs >/dev/null; V="bash $D/v/app/logs/orq.sh"
+  $V prova t -- 'test -f a' >/dev/null; echo b > app/cod; $V prova t -- 'test -f a' | sed -n 1p; git commit -qam c2; $V prova t -- 'test -f a' | sed -n 1p ) > "$D/o"
+ok "$(grep -c 'JÁ PROVADA' "$D/o")$(grep -c '(suja)' "$D/o")" 01 "plano fora de .plans: código ao lado conta"
 }
 t_fila(){
 # fila pesada: duas ao mesmo tempo têm de rodar uma depois da outra
@@ -47,6 +51,7 @@ mkdir -p "$ORQ_TRAVAS/pesada.1"; touch -t 202001010000 "$ORQ_TRAVAS/pesada.1"; $
 t_morte(){
 env ORQ_BATE=1 $O prova dura --pesada -- "sleep 4.17" >/dev/null 2>&1 & P=$!; sleep 1.5; kill -9 $P; wait $P 2>/dev/null; sleep 1
 ok "$(ls "$ORQ_TRAVAS")" "pesada.1" "script morto à força: a vaga segue presa ao comando vivo"; sleep 4; ok "$(ls "$ORQ_TRAVAS")" "" "e abre quando o comando acaba"
+$O prova presa --pesada -- "sleep 46.23" >/dev/null 2>&1 & P=$!; sleep 1; $O solta pesada.1 --forca >/dev/null; wait $P; ok "$?$(ls "$ORQ_TRAVAS")$(pgrep -f 'sleep 46.23')" 143 "comando travado: --forca encerra e a vaga abre"
 $O prova longa --pesada -- "sleep 47.31" >/dev/null 2>&1 & P=$!; sleep 1; kill -TERM $P; wait $P; ok $? 143 "interrompida devolve 143"
 sleep 0.3; ok "$(ls "$ORQ_TRAVAS")" "" "interrompida solta a vaga"; ok "$(pgrep -f 'sleep 47.31' | wc -l | tr -d ' ')" 0 "interrompida não deixa processo"
 }
@@ -92,12 +97,17 @@ caso("palavra entre parênteses não é arquivo", par(a + " (muda `nome`)", z + 
 caso("depends_on: [01] é erro", dep("[01]"), "não tem task no formato")
 caso("motivo não vira dependência", dep("[task-01 (mock que a task-02 usa)]"), "")
 caso("agente que espera agente de outra task", bom.replace("02.1, 02.2 · começa já", "02.1, 02.2 · espera o agente 1"), "espera agente de fora")
-m = par("`src/q.ts`", "`src/q.ts`").replace("#### task-02", "### Fase 2: outra\n\n#### task-02")
+m = par("`src/q.ts`", "`src/q.ts`").replace("#### task-02", "### Fase 2: outra\n\n- **entrada:** `x`\n- **rollback:** `y`\n\n#### task-02")
 caso("'os de 01.1' herda os arquivos", par("`src/q.ts`", "os de 02.1").replace("- [ ] **02.1** (agente 4) <passo>\n    - files_modified: ", "- [ ] **02.1** (agente 4) <passo>\n    - files_modified: `src/q.ts`, "), "dividem arquivo: src/q.ts")
 caso("fase não separa em feature", m, "dividem arquivo: src/q.ts")
-caso("fase separa em migration", re.sub(r"^type:.*$", "type: migration", m, count=1, flags=re.M), "")
+mig = re.sub(r"^type:.*$", "type: migration", m, count=1, flags=re.M)
+caso("fase separa em migration", mig, "")
+caso("migration exige rollback de fase", mig.replace("- **rollback:** `y`\n", ""), "Fase 2 sem `rollback`")
+caso("esperar o fim de uma subtask não é agente de fora", bom.replace("espera os agentes 1 e 2", "espera o agente 1 terminar a 01.2"), "")
 sys.exit(ruim)
 PY
+awk '{print} /^#### task-02/{print "\n```\n# comentario\n##### x\n```"}' "$D/bom.md" > "$D/cerca.md"; $O task "$D/cerca.md" task-02 | grep -q '^- \*\*gate'; ok $? 0 "título dentro de cerca de código não corta a task"
+python3 "$R/skills/dev-plan/scripts/confere.py" "$D/cerca.md" >/dev/null; ok $? 0 "nem confunde o confere"
 $O task "$D/bom.md" task-02 | grep -q '^- \*\*gate' && ! $O task "$D/bom.md" task-02 | grep -q 'task-01: '; ok $? 0 "recorta só a task pedida"
 }
 
