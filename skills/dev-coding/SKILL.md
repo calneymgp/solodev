@@ -102,7 +102,7 @@ Worktree nova não traz `.env`, dependências nem cache. Prepare antes de despac
 **Interface** (`ui: sim`): o executor desenvolve olhando a tela real, com porta própria. Se o plano deixou a direção visual em aberto, peça antes um parecer curto ao **Conselheiro de UX** e inclua-o na ficha.
 
 **Navegador:**
-- **Quem abre:** executor e advisor de `ui: sim`, Simulador e smoke test. Em `ui: não`, ninguém. Você, só para deixar pronto e no smoke test; no resto, confira pela captura que prova o ponto.
+- **Quem abre:** executor e advisor de `ui: sim`, advisor final se alguma task tem tela, Simulador e smoke test. Em `ui: não`, ninguém. Você, só para deixar pronto e no smoke test; no resto, confira pela captura que prova o ponto.
 - **Deixe pronto uma vez**, antes do primeiro despacho com tela, e escreva no `projeto.md`: comando do servidor, ferramenta de navegador, um script curto que abre a tela já logado e o login salvo, os dois em `<logs>/`, que fica fora do git. Sem isso, cada agente reinventa o seu.
 - **Um navegador por agente.** Se a ferramenta é uma janela só para a sessão inteira, ela é recurso com trava.
 - **Não** ponha navegador de verdade em `must_pass` nem em `broad_checks`, e não aceite teste com navegador simulado como prova de tela.
@@ -189,13 +189,16 @@ Com a última task integrada:
 
 Depois das correções, repita só as validações afetadas. **Nada sai sem `broad_checks` e `final_checks` verdes no commit que vai ser entregue.** Única exceção: `final_checks` que o comando de entrega já roda sozinho nesse commit podem ficar só com ele. O que sobrar vai para o relatório como não resolvido.
 
+Registre no `## Status Log`: `validação final ✅ nota <N> · commit <hash>`, com o commit exato que passou. Só registre sem nenhum dos impedimentos de merge do passo 7: é essa linha que faz a `/dev-ship` pular a revisão. Plano de uma task sem advisor final: vale a nota do gate dela.
+
 Ninguém usa dado real de cliente, gasta crédito, envia mensagem ou escreve em produção, salvo se o plano ou o usuário autorizou.
 
 ## 7. Entregar
 
 - **PR única** com a branch da feature. Nunca uma PR por fase ou por task. Se o plano tem `## PR` com duas, siga o plano.
 - **Entregue pelo caminho do projeto:** o comando, a skill ou a regra que o `CLAUDE.md`/`AGENTS.md` dele indica. Passe adiante as provas: o que já foi provado neste mesmo código não precisa ser refeito. Sem caminho definido, abra você a PR. Não publique antes uma branch nova: alguns fluxos rebaseiam e recusam branch já publicada.
-- **Merge na principal e deploy** só se o usuário pediu ou o plano aprovado diz isso. Se o comando de entrega já faz merge e não há autorização, pare antes dele e ofereça.
+- **A branch tem merges?** Entrega que faz rebase os desfaz, e um ajuste feito neles some em silêncio. Antes dela, com a branch ainda não publicada: `git reset --soft "$(git merge-base origin/main HEAD)" && git commit -m "<título da PR>"`. Confira que `git diff <commit validado> HEAD` só mostra o plano.
+- **Merge na principal e deploy** só se o usuário pediu, o plano aprovado diz isso ou a regra escrita do projeto manda. Se o comando de entrega já faz merge e não há autorização, pare antes dele e ofereça.
 - Task bloqueada, checagem ou Must-Have vermelho, `BLOQUEIA` do Simulador em aberto ou advisor final abaixo de 9,5: nada de merge, nem comando de entrega que faça merge. Abra a PR só como rascunho e entregue o relatório.
 - Sem pendência, ponha `status: done`; plano versionado vai commitado, com o Status Log, antes de abrir a PR. No fim, solte as travas (`orq.sh solta --todas`) e feche os servidores e navegadores que a execução abriu.
 

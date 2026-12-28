@@ -1,97 +1,86 @@
 ---
 name: dev-ship
-description: Fechamento de feature — verificação goal-backward antes de declarar pronto. Roda Must-Haves do PLAN.md, executa o demo script, revisa o diff completo procurando bugs e restos (debug logs, TODOs, código morto), passa lente de segurança nos arquivos tocados, escreve SUMMARY.md e arquiva o plano. Use quando o usuário disser "/dev-ship", "fecha a feature", "pode shippar?", "tá pronto?", "revisa antes de commitar", ou quando /dev-coding terminar a última task de um PLAN.md.
+description: Revisa o que falta e entrega uma feature pelo caminho do projeto (gates → PR → merge). Confere diff, segurança, banco e Must-Haves do PLAN.md sem repetir o que o /dev-coding já validou no mesmo código. Não define stack; traz as regras para montar ou acelerar o gate do projeto. Use quando o usuário disser "/dev-ship", "sobe", "ship", "fecha a feature", "abre o PR", "terminei", "pode shippar?", "tá pronto?", "manda pra produção", "bota em produção", "revisa antes de commitar", "o ship está lento", ou quando /dev-coding terminar a última task de um PLAN.md.
 ---
 
-# /dev-ship — Pronto é estado verificado, não sensação
+# /dev-ship — Revisar o que falta e entregar
 
-Task ✅ ≠ feature ✅. Esta skill é a barreira entre "terminei as tasks" e "isso pode ir pra produção". Roda no fim de um PLAN.md ou standalone sobre qualquer diff que o usuário queira fechar.
+Pronto é estado provado, não sensação. Esta skill **revisa**; quem roda gates, PR e merge é o comando de entrega do projeto.
 
-## Processo
+## Regras
 
-### 1. Verificação dura (must_pass global)
+- **O projeto manda no como.** Comando de entrega, gates, worktree, migration e deploy estão no `CLAUDE.md`/`AGENTS.md` dele. Aqui não há ferramenta nem stack.
+- **O pedido define até onde ir:**
+  - "sobe", "ship", "manda pra produção", "bota em produção" ou `/dev-ship`: até o merge;
+  - "abre o PR", "terminei", "fecha a feature": até a PR, e ofereça o merge;
+  - "tá pronto?", "pode shippar?", "revisa": só a revisão.
 
-Rode, na ordem, o que o projeto tiver (CLAUDE.md diz quais):
-1. Typecheck / build
-2. Suite de testes completa (não só os módulos tocados)
-3. Lint
+  Regra escrita do projeto que manda seguir até o merge também autoriza, menos na revisão. Chamada pelo `/dev-coding`, vale o que o usuário, o plano aprovado ou a regra do projeto autorizou.
+- Branch ou worktree isolada. Nunca na principal, nunca force push, nunca merge por fora do caminho do projeto.
+- Migration que quebra o que está no ar nunca entra sem "pode" do usuário.
 
-**Qualquer vermelho para o ship aqui.** Vermelho vira fix-task — nunca "é flaky, ignora".
+## Passos
 
-### 2. Must-Haves do PLAN.md (goal-backward)
+1. **Situar:** `git fetch`, commite o que falta (cite a issue) e leia o `AGENTS.md` mais próximo. Procure o plano em `.plans/<feature>/PLAN.md`; se `.plans/` está fora do git, ele só existe na worktree principal (`git worktree list`).
 
-Se existe `.plans/<feature>/PLAN.md`:
-- **Truths:** cheque cada behavior listado — idealmente via smoke test, não inspeção visual
-- **Artifacts:** cada arquivo existe? min_lines? exports/contains corretos?
-- **Key Links:** rode os regex declarados — devem casar
-- **Demo script:** execute os passos. A feature demonstra em 60s ou não demonstra?
+   **Já veio validado?** O `## Status Log` do plano traz a linha `validação final ✅` com o commit. Compare o que a feature muda hoje com o que mudava ali (troque `origin/main` pela principal do projeto):
+   ```
+   diff <(git diff origin/main...<commit> -- ':/' ':(top,exclude).plans') <(git diff origin/main...HEAD -- ':/' ':(top,exclude).plans')
+   ```
+   - vazio: pule os passos 2 a 4. Revisar de novo o mesmo código só gasta tempo;
+   - apareceu diferença: faça os passos 2 a 4 só sobre ela;
+   - sem essa linha, ou com nota abaixo de 9,5: faça tudo.
+2. **Must-Haves** (se há plano): Truths por execução, Artifacts por conteúdo, Key Links por regex, Demo Script na superfície real. Falhou: conserte e confira de novo.
+3. **Diff inteiro, com olhos de revisor:** log de debug, `TODO` novo, código comentado, import e arquivo órfão; `catch` que engole erro, async sem await, borda sem cobertura, paginação.
+4. **Segurança, nos arquivos tocados:** segredo no código (inclusive em teste), entrada externa em query, comando ou path sem validação, rota nova sem a permissão que as vizinhas têm, dado sensível em log, e as regras de segurança do próprio projeto (acesso por linha, permissões de banco).
+5. **Banco:** classifique cada migration em retrocompatível ou não, e confira colisão de número com a principal e com as branches abertas. Nunca aplique sem "pode".
+6. **Entregar:**
+   - **O gate existe?** `scripts/ship-gates.sh` (ou o que o projeto usa) precisa existir e ser executável. Sem ele, o comando de entrega pode fazer o merge **sem checar nada**. Falta: crie com as regras de [Gate](#gate-rápido-e-confiável).
+   - **A branch tem commit de merge?** Entrega que faz rebase desfaz os merges: um ajuste feito neles some em silêncio, e conflito já resolvido volta. Se a branch ainda não foi publicada, junte tudo num commit antes:
+     ```
+     git reset --soft "$(git merge-base origin/main HEAD)" && git commit -m "<título da PR>"
+     ```
+     Use o ancestral comum, como está escrito: `reset` direto na principal apagaria o que entrou nela depois. Repita a comparação do passo 1: tem de dar vazio.
+   - Os testes do que você mudou ainda não têm prova? Rode só eles antes: reprovar dentro do gate custa a fila de todos.
+   - **Até o merge, e há comando que faz tudo** (gates → PR → merge): use-o, sem rodar os gates antes à mão. **Só até a PR, ou não há comando:** traga a principal, rode o gate à mão (comando abaixo), publique e abra a PR; se autorizado, faça o merge.
+   - **Vermelho ou conflito:** corrija a causa e volte ao passo 1, porque o conserto também precisa de revisão. "É instável" só depois de provar, rodando o teste isolado.
+   - Depois do merge, confirme o deploy do jeito que o projeto indica. Merge não é produção.
 
-Falhou qualquer um → diagnostique por que a task "completed" não satisfez o goal, crie fix-task no PLAN.md, execute, re-verifique. **Loop até verde. Não mascare.**
+**Comando `ship`, se a máquina tem um:** faz rebase, roda `scripts/ship-gates.sh`, abre a PR (`--title "<título>"`) e faz o squash-merge. `--watch` espera o deploy.
 
-### 3. Revisão do diff (você é o reviewer agora)
+| Saída | Significa | O que fazer |
+|---|---|---|
+| `0` | entregue. Sem GitHub ou `gh`, só publicou a branch | no segundo caso, avise e abra a PR à mão |
+| `3` | PR aberta **sem merge**, por causa de migration | aplique com "pode" e rode `ship --hold-ok` |
+| outra | gate reprovado, conflito, ou a principal avançou no meio | corrija, ou só rode de novo se ela avançou |
+| push recusado | a branch já estava publicada e o rebase a mudou | apague a branch remota (isso fecha a PR) e rode de novo. Nunca force |
 
-Leia o diff completo da feature (`git diff <base>...HEAD` ou working tree) com olhos de reviewer, não de autor:
+## Gate rápido e confiável
 
-**Caçada a restos:**
-- `console.log` / `print` / `dbg!` de debug, prefixos `[DEBUG-*]`
-- `TODO`/`FIXME`/`HACK` novos sem issue ou justificativa
-- Código comentado, imports não usados, arquivos órfãos
-- Dependência adicionada que só se usa em 1 linha trocável
+Para criar ou acelerar o `scripts/ship-gates.sh`. Ferramenta e stack ficam **nesse arquivo**, nunca nesta skill.
 
-**Caçada a bugs de autor:**
-- Edge cases dos Goals que nenhuma task cobriu
-- Error paths que engolem erro em silêncio (catch vazio)
-- Async sem await / promise solta / race óbvia
-- Off-by-one em paginação/slice/loop
+1. **Meça antes.** Cada etapa imprime o próprio tempo. Comece pela maior; ganho de segundos não paga uma troca.
+2. **Só o que o diff toca.** Documento sem código não roda gate. Arquivo que muita coisa importa puxa quase todos os testes: se isso se repete, o conserto é desacoplar o arquivo, não cortar teste.
+3. **Barato primeiro, independente ao mesmo tempo.** Uma etapa reprovou: encerre as outras e barre a entrega. Deixe uma variável para voltar ao modo em fila, e compare os dois com a máquina em uso normal.
+4. **Nada duas vezes.** Tipos conferidos no gate não se conferem de novo no build. Lista fixa de testes não repete os que o diff já puxou.
+5. **Trocar de ferramenta exige prova.** Plante erros e confira que a nova acusa os mesmos. Guarde a antiga num comando à parte e rode-a fora da entrega por um tempo, comparando.
+6. **Teste que o gate reprova.** Depois de mexer nele, plante uma falha por etapa e confira que a entrega é barrada. Gate que só foi visto verde não foi testado.
+7. **Não derrube a máquina.** Respeite o limite de CPU e memória do projeto. O que o gate abre (servidor, build em segundo plano) morre com ele, também quando é interrompido.
 
-### 4. Lente de segurança (só arquivos tocados)
-
-Não é auditoria completa — é o mínimo que evita vergonha:
-- Segredo/chave/token hardcoded? (inclusive em teste e fixture)
-- Input externo chegando em query/comando/path sem validação?
-- Endpoint novo sem auth/permissão onde os vizinhos têm?
-- Dado sensível indo pra log?
-
-Achou algo → severidade + fix antes do ship (ou flag explícito ao usuário se for aceito como risco).
-
-### 5. SUMMARY.md + arquivamento
-
-Escreva `.plans/<feature>/SUMMARY.md`:
-- O que foi entregue (1 parágrafo)
-- Commits envolvidos
-- Decisões tomadas durante execução que não estavam no plano (copie de `## Decisions`)
-- Follow-ups deferidos (o que apareceu e ficou de fora — candidatos a próximo `/dev-brainstorm`)
-
-Atualize o frontmatter do PLAN.md: `status: done`.
-
-### 6. Entrega final
-
-1 mensagem ao usuário:
-
+**Contrato do arquivo:** executável; saída `0` verde, `3` verde mas sem merge, outra reprova. Para rodar à mão, passe as mesmas variáveis que a entrega passa, senão ele aborta ou pula etapa:
 ```
-SHIP CHECK — <feature>
-✅ build/test/lint: <verde — comandos rodados>
-✅ Must-Haves: <N/N> | Demo: <ok / passos>
-✅ Diff review: <limpo | X restos removidos | Y achados>
-✅ Security: <limpo | achados + ação>
-📦 Commits: <lista curta>  
-🔭 Follow-ups: <0-3 itens>
+L=$(mktemp -d); git diff --name-only origin/main...HEAD > "$L/changed.txt"
+SHIP_BASE=origin/main SHIP_CHANGED="$L/changed.txt" SHIP_LOG="$L" SHIP_HOLD_OK=0 scripts/ship-gates.sh
 ```
 
-Se o repo usa PR: ofereça draft de descrição (o SUMMARY já é 80% dela).
+## Entrega (1 mensagem)
 
-## Modo standalone (sem PLAN.md)
+PR #N, título · gates (verde ou vermelho, e o tempo) · revisão (feita agora, ou já validada no commit `<hash>`) · segurança · banco (nenhum, retrocompatível ou pausado) · commit na principal e deploy, ou "sem merge" · follow-ups (0 a 3)
 
-Usuário pediu "revisa antes de commitar" sem plano? Pule a etapa 2, rode 1 + 3 + 4 sobre o diff atual e reporte no mesmo formato. É um pre-commit review disciplinado.
+**Modo revisão** ("revisa antes de commitar", "tá pronto?"): só os passos 3 e 4 sobre o diff atual, mais o 2 se há plano. Sem push nem PR.
 
 ## Anti-padrões
 
-- ❌ Declarar pronto com teste vermelho "não relacionado"
-- ❌ Pular o demo script ("os testes passam, tá funcionando")
-- ❌ Revisar só os arquivos "principais" do diff
-- ❌ Acumular follow-ups dentro do ship (anote e ofereça novo ciclo — não infle o escopo agora)
-- ❌ SUMMARY de 3 páginas (1 parágrafo + listas; quem quer detalhe lê o diff)
-
-## Princípio
-
-O vibe coder shippa quando *parece* pronto. Você shippa quando **demonstra** pronto: suite verde + Must-Haves verdes + demo executado + diff limpo. Essa é a diferença inteira.
+- ❌ Declarar pronto com teste vermelho "não relacionado" sem provar
+- ❌ Pular o demo porque "os testes passam"
+- ❌ Inflar o escopo com follow-ups: anote e ofereça outro ciclo
