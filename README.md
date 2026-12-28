@@ -59,7 +59,7 @@ Most AI dev frameworks were written for **teams**: milestones, sprints, epics, O
 | Decide with evidence | `/dev-council` — three opposing profiles, web research, one recommendation | Architecture review boards, weighted scoring matrices |
 | Plan that survives reset | `/dev-plan` — phases → tasks → subtasks, every subtask owned by a numbered agent, verifiable acceptance | Sprints, milestones, estimates in points |
 | Execute reliably | `/dev-coding` — one orchestrator, medium-effort executors, a high-effort advisor that fixes and scores each task, a single PR | Orchestration servers, shared state machines, agent boards |
-| Ship what's verified | `/dev-ship` — Must-Haves, demo script, diff review, security pass | Release trains, change-advisory boards, sign-off matrices |
+| Ship what's verified | `/dev-ship` — reviews only what isn't proven yet, then your project's own gates | Release trains, change-advisory boards, sign-off matrices |
 
 ### The over-engineering tax (and why we refuse to pay it)
 
@@ -130,9 +130,9 @@ The finished feature then goes through Must-Haves, a real smoke test, a use-case
 
 ### `/dev-ship`
 
-Goal-backward verification before you call it done. Runs the full build/test/lint, the PLAN's Must-Haves, and the demo script; reviews the whole diff for leftovers (debug logs, dead code, empty catches) and author bugs; runs a security lens over touched files (hardcoded secrets, unvalidated external input, missing auth); writes `SUMMARY.md` and archives the plan. Also runs standalone as a disciplined pre-commit review.
+Reviews what is still unreviewed, then delivers the way your project already does (gates → PR → merge). If `/dev-coding` already validated the exact same code, the review is skipped; if something changed since, only the difference is reviewed: leftovers, author bugs, security, migrations, Must-Haves and demo. **It names no stack.** Type checker, linter and test runner belong in your repo's `scripts/ship-gates.sh`, and the skill carries the rules for a fast, trustworthy gate: measure first, run only what the diff touches, run independent steps in parallel, never check the same thing twice, and prove a new tool catches the same errors before swapping. Also runs standalone as a disciplined pre-commit review.
 
-**Use when:** the last task is done, or you want a diff reviewed before committing.
+**Use when:** you want to ship, want a diff reviewed before committing, or your gate got slow.
 
 ---
 
@@ -167,8 +167,8 @@ Open any Claude Code session and type `/` — the five skills appear in autocomp
    simulation and a final advisor. One PR.
 
 5. > /dev-ship  (optional — /dev-coding delivers the way your project already does)
-   Build/test/lint + Must-Haves + demo + diff review + security pass.
-   Writes SUMMARY.md. Done means verified, not "looks done".
+   Reviews only what /dev-coding hasn't validated, then gates → PR → merge.
+   Done means verified, not "looks done".
 ```
 
 Outputs live in:
@@ -178,8 +178,7 @@ Outputs live in:
 ├── BRIEF.md          # /dev-brainstorm (optional)
 ├── PLAN.md           # /dev-plan       (source of truth)
 ├── DISCOVERY.md      # /dev-plan       (when library research was needed)
-├── logs/             # /dev-coding     (logs, briefs and check records, never committed)
-└── SUMMARY.md        # /dev-ship       (on completion)
+└── logs/             # /dev-coding     (logs, briefs and check records, never committed)
 ```
 
 ---

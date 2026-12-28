@@ -2,6 +2,8 @@
 
 O subagente só sabe o que ele lê. `orq.sh prepara <logs>` separa os textos fixos daqui em `<logs>/briefs/`, um arquivo por papel; você escreve o `projeto.md` e as fichas.
 
+**Sua execução começou antes e não tem `<logs>/orq.sh`?** A skill foi atualizada no meio. Termine com as regras e os textos que você já vinha usando nos despachos anteriores; não refaça nem converta nada.
+
 | Papel | Esforço | Altera código? | Lê, além de `regras.md` e `projeto.md` |
 |---|---|---|---|
 | Executor (`agente N`) | Medium | sim, só os arquivos dele | `executor.md` |

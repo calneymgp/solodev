@@ -233,6 +233,7 @@ Atualizado por `/dev-coding` durante execução, uma linha curta por evento; o d
 - <YYYY-MM-DD HH:MM> — task-01 ✅ nota 10 · advisor high · commit `<hash>` · verificado: <comando>
 - <YYYY-MM-DD HH:MM> — ronda: agente 4 travado em 02.2, substituído
 - <YYYY-MM-DD HH:MM> — task-02 ✅ nota 9,5 · faltou: <o que e por quê>
+- <YYYY-MM-DD HH:MM> — validação final ✅ nota 10 · commit `<hash>`
 ```
 
 ---

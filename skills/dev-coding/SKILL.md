@@ -189,6 +189,8 @@ Com a última task integrada:
 
 Depois das correções, repita só as validações afetadas. **Nada sai sem `broad_checks` e `final_checks` verdes no commit que vai ser entregue.** Única exceção: `final_checks` que o comando de entrega já roda sozinho nesse commit podem ficar só com ele. O que sobrar vai para o relatório como não resolvido.
 
+Registre no `## Status Log`: `validação final ✅ nota <N> · commit <hash>`, com o commit exato que passou. É essa linha que impede a entrega de revisar tudo de novo. Plano de uma task sem advisor final: vale a nota do gate dela.
+
 Ninguém usa dado real de cliente, gasta crédito, envia mensagem ou escreve em produção, salvo se o plano ou o usuário autorizou.
 
 ## 7. Entregar
